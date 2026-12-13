@@ -49,7 +49,18 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 纯 HTTP/protobuf 发送 ──▶ 抖音 IM（回同一会话）
 ```
 
-**为什么要绕开工具面**：这 16 个工具注册在插件自己的作用域，fish 的会话 `view.visible` 看不到它们（她的工具面只认自己 registered 集合里的名字），主动调用会报「这台机器上没有」。因此后台回复链路用 `POST /say` 直接投递与取回，不依赖 fish 主动调工具。仓库里同时有一段 `agent/created` 钩子，尝试把工具注册到 fish agent 的 own 层——这是 experimental 的修复，**尚未验证**，不影响上面这条已经在跑的链路。
+**为什么要绕开工具面**：这 16 个工具注册在插件自己的作用域，fish 的会话 `view.visible` 看不到它们（她的工具面只认自己 registered 集合里的名字），主动调用会报「这台机器上没有」。因此后台回复链路用 `POST /say` 直接投递与取回，不依赖 fish 主动调工具。
+
+### 把 16 个工具真正挂进她的工具面（0.14.0 起，已实测）
+
+后台链路不依赖她的工具面，但如果你想让她**自己主动**刷抖音、读评论、发私信，工具必须真的出现在她的 `visible` 里。做法是把工具注册到 fish agent 的 own 层（own 层工具直接进 visible，restrict 收不掉）：
+
+1. **每个工具必须声明 `output: { schema, render }`**——DSH 0.2.2-rc.5 起缺了会直接拒绝注册（报 `must declare output { schema, render, presentationMeta? }`），而且这个错误会被 `try/catch` 静默吞掉，表现为「工具凭空消失」。本插件用统一的 `TEXT_OUTPUT` 包装（`schema` 宽松、`render` 转成 text 块）。
+2. **`agent/created` 钩子对已存在的会话不触发**——fish 的会话是按需创建的，但 `/say` 常复用旧会话，插件加载时那些 agent 早已存在，钩子永远不会再响。所以必须**主动解析**：用 `agents.get(sessionId)`（同步、立刻返回）拿到 agent，再从 `sessionController.list({})` 里筛出 `cwd == fishHome` 的会话来发现新会话。
+3. **定时器必须包在 `ctx.effect()` 里**——裸 `setTimeout`/`setInterval` 在 DSH 插件里不触发（日志只有「已排程」，永远等不到回调）。
+4. **首轮延迟要避开 60 秒启动窗口**，且子进程要用 `node.exe` 而不是 `process.execPath`（Electron 里那是 `DSH NEXT.exe`，会拉起第二个实例抢单实例锁，导致宿主启动超时）。
+
+实测：22 个 fish 会话全部挂上 16/16 个工具，扫描 1.9 秒完成，她的「工具面收窄」日志彻底停止。手动补挂端点：`POST /api/douyin-for-fish/equip`。
 
 **看视频**：`feed-video.mjs` 从会话点开分享卡 → 抽 9 帧 → ffmpeg 拼 3×3 → base64 塞进 `/say` 的 `image` 字段。必须走「从会话点开卡片」这条路；直接开 `/video/{id}` 会撞登录墙或全黑。
 
@@ -99,7 +110,7 @@ npm pack
 ## 已知限制
 
 - 会话昵称解析偶尔失败，回退显示为「用户+sec_uid 后 8 位」；群聊名可能显示不全。
-- `agent/created` 的 own 层工具注册修复为实验性，未验证 fish 能否主动调用；当前稳定链路是 `POST /say` 绕开方案。
+- 工具面修复（0.14.0）已在单机实测通过，但依赖 fish 内部实现（`restrict.js` 的 own 层语义、`agents.get` 解析），fish 升级后可能失效；后台回复链路（`POST /say` 绕开方案）不依赖它，仍是最稳的一条。
 - 抖音 IM 与公开接口都是非官方/逆向所得，改版即可能失效。
 - 高度个人定制（路径、账号、许可名单），通用部署需要自行适配助手脚本。
 

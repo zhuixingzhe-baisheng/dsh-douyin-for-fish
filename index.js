@@ -50,6 +50,48 @@ import { loadLedger, saveLedger, mergeFloors, patrolMaterial } from './lib/patro
 import { homedir } from 'node:os'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
+// DSH 0.2.2-rc.5 要求每个工具声明 output { schema, render }，缺了注册会被拒
+// （报 "must declare output { schema, render, presentationMeta? }"）。我们的 execute
+// 都返回一段给人/模型看的文本，所以用同一个包装：schema 宽松，render 转成 text 块。
+const TEXT_OUTPUT = {
+  schema: { type: 'object', additionalProperties: true },
+  render(_args, value) {
+    const text = typeof value === 'string' ? value : JSON.stringify(value)
+    return [{ type: 'text', text: String(text ?? '') }]
+  },
+}
+function watchTool(name, description, params, argv, cmd) {
+  return {
+    name,
+    description,
+    parameters: { type: 'object', properties: params || {}, required: [] },
+    output: TEXT_OUTPUT,
+    async execute(args) {
+      try {
+        const helperPath = homedir() + '/.dsh/tools/douyin-creator/watch.mjs'
+        if (!existsSync(helperPath)) return '观看助手未安装（watch.mjs）。'
+        const extra = []
+        for (const [k, flag] of Object.entries(argv || {})) {
+          if (args?.[k] != null && String(args[k]) !== '') extra.push('--' + flag, String(args[k]))
+        }
+        const res = await cliRun('node', [helperPath, cmd || name.split('douyinWatch')[1].toLowerCase(), ...extra], 180000)
+        if (!res || res.error) return '抖音操作没成功（' + (res?.error?.message ?? '未知') + '）。'
+        if (res.ok !== true) return '抖音操作没成功（' + String(res.error || '未知').slice(0, 160) + '）。'
+        if (res.path) return '截图已保存到：' + res.path
+        if (res.videoIds?.length) return '搜索「' + (res.query || '') + '」找到这些作品号：' + res.videoIds.join('、')
+        return '当前抖音页面：' + (res.title || res.pageTitle || '') +
+          (res.url ? '\n链接：' + res.url : '') +
+          (res.author ? '\n作者：' + res.author : '') +
+          (res.id ? '\n作品号：' + res.id : '') +
+          (res.note ? '\n' + res.note : '')
+      } catch (e) {
+        return '抖音操作出了岔子（' + (e?.message ?? e) + '）。'
+      }
+    },
+  }
+}
+
+
 /** 工具一：解析分享口令 → 视频信息素材 */
 const douyinResolveShare = {
   name: 'douyin_resolve_share',
@@ -64,6 +106,7 @@ const douyinResolveShare = {
     },
     required: ['share_text'],
   },
+  output: TEXT_OUTPUT,
   async execute(args) {
     try {
       const input = String(args?.share_text || '').trim()
@@ -98,6 +141,7 @@ const douyinReadComments = {
     },
     required: ['video'],
   },
+  output: TEXT_OUTPUT,
   async execute(args) {
     try {
       const input = String(args?.video || '').trim()
@@ -127,6 +171,7 @@ const douyinCreatorAuth = {
     '什么时候想起它：打算用创作者功能（同步作品、读文稿）之前，或这些工具报「未授权」时，先查抖音授权状态。' +
     '无需参数。返回是否已连接官方 CLI、账号指纹（脱敏）、缺哪些授权；未连接时提示找主人重新扫码（授权操作由主人完成，不在此工具内做）。',
   parameters: { type: 'object', properties: {} },
+  output: TEXT_OUTPUT,
   async execute() {
     try {
       const cli = resolveCli()
@@ -161,6 +206,7 @@ const douyinCreatorWorks = {
       count: { type: 'number', description: '条数，默认 10，官方上限 10' },
     },
   },
+  output: TEXT_OUTPUT,
   async execute(args) {
     try {
       const cli = resolveCli()
@@ -205,6 +251,7 @@ const douyinCreatorText = {
     },
     required: ['id'],
   },
+  output: TEXT_OUTPUT,
   async execute(args) {
     try {
       const cli = resolveCli()
@@ -246,6 +293,7 @@ const douyinCreatorPatrol = {
       max_works: { type: 'number', description: '本次最多检查几条作品，默认 2，最多 5' },
     },
   },
+  output: TEXT_OUTPUT,
   async execute(args) {
     try {
       const cli = resolveCli()
@@ -321,6 +369,7 @@ const douyinCreatorReply = {
     },
     required: ['work', 'cid', 'name', 'text'],
   },
+  output: TEXT_OUTPUT,
   async execute(args) {
     try {
       const helperPath = homedir() + '/.dsh/tools/douyin-creator/reply.mjs'
@@ -359,6 +408,7 @@ const douyinSendDm = {
     },
     required: ['to', 'text'],
   },
+  output: TEXT_OUTPUT,
   async execute(args) {
     try {
       const helperPath = homedir() + '/.dsh/tools/douyin-creator/dm.mjs'
@@ -395,6 +445,7 @@ const douyinCreatorPublish = {
     },
     required: ['video', 'title', 'desc', 'nickname'],
   },
+  output: TEXT_OUTPUT,
   async execute(args) {
     try {
       const helperPath = homedir() + '/.dsh/tools/douyin-creator/publish.mjs'
@@ -431,6 +482,7 @@ const douyinChatConversation = {
     properties: { name: { type: 'string', description: '会话显示名' } },
     required: ['name'],
   },
+  output: TEXT_OUTPUT,
   async execute(args) {
     try {
       const name = String(args?.name || '').trim()
@@ -459,36 +511,6 @@ const douyinChatConversation = {
 
 
 /** 观看工具工厂（替代引擎的浏览器控制能力，零依赖走外部助手） */
-function watchTool(name, description, params, argv, cmd) {
-  return {
-    name,
-    description,
-    parameters: { type: 'object', properties: params || {}, required: [] },
-    async execute(args) {
-      try {
-        const helperPath = homedir() + '/.dsh/tools/douyin-creator/watch.mjs'
-        if (!existsSync(helperPath)) return '观看助手未安装（watch.mjs）。'
-        const extra = []
-        for (const [k, flag] of Object.entries(argv || {})) {
-          if (args?.[k] != null && String(args[k]) !== '') extra.push('--' + flag, String(args[k]))
-        }
-        const res = await cliRun('node', [helperPath, cmd || name.split('douyinWatch')[1].toLowerCase(), ...extra], 180000)
-        if (!res || res.error) return '抖音操作没成功（' + (res?.error?.message ?? '未知') + '）。'
-        if (res.ok !== true) return '抖音操作没成功（' + String(res.error || '未知').slice(0, 160) + '）。'
-        if (res.path) return '截图已保存到：' + res.path
-        if (res.videoIds?.length) return '搜索「' + (res.query || '') + '」找到这些作品号：' + res.videoIds.join('、')
-        return '当前抖音页面：' + (res.title || res.pageTitle || '') +
-          (res.url ? '\n链接：' + res.url : '') +
-          (res.author ? '\n作者：' + res.author : '') +
-          (res.id ? '\n作品号：' + res.id : '') +
-          (res.note ? '\n' + res.note : '')
-      } catch (e) {
-        return '抖音操作出了岔子（' + (e?.message ?? e) + '）。'
-      }
-    },
-  }
-}
-
 const douyinWatchOpen = watchTool('douyin_open',
   '什么时候想起它：想打开抖音网页版看看有什么、或需要先进入抖音页面时。打开推荐流（专用 Edge），需要登录或验证码时交给主人操作。返回当前页面信息。',
   {}, {})
@@ -522,6 +544,7 @@ const douyinBrowse = {
       top: { type: 'number', description: '这趟最多几条（默认 4）' },
     },
   },
+  output: TEXT_OUTPUT,
   async execute(args) {
     try {
       const helperPath = homedir() + '/.dsh/tools/douyin-creator/browse.mjs'
@@ -613,37 +636,169 @@ export async function apply(ctx /* , config */) {
     const sid = agentSessionId(agent)
     return !!(sid && herSessionIds.has(sid))
   }
+  // 诊断日志：ctx.log 不一定有口，写到固定文件，重启后能查
+  const DIAG_LOG = homedir() + '/.dsh/tools/douyin-creator/own-layer.log'
+  const diag = (msg) => {
+    const line = new Date().toISOString() + ' ' + msg + '\n'
+    try { writeFileSync(DIAG_LOG, line, { flag: 'a' }) } catch { /* 写不了就算了 */ }
+    try { ctx?.log?.('[douyin-for-fish] ' + msg) } catch { /* 无日志口 */ }
+  }
+
   const perAgentDone = new WeakSet()
+  // 把 16 个工具注册到 fish agent 的 own 层。返回 true 表示这次真的注册了。
+  const equipFishAgent = (agent, why) => {
+    try {
+      if (!agent) { diag(`${why} 收到但无 agent`); return false }
+      if (perAgentDone.has(agent)) return false
+      const cwd = agentCwd(agent)
+      const sid = agentSessionId(agent)
+      const mine = isFishAgent(agent)
+      diag(`${why} cwd=${cwd || '(空)'} sid=${sid || '(空)'} isFish=${mine}`)
+      if (!mine) return false
+      const aCtx = agent?.ctx
+      if (!aCtx) { diag('fish agent 没有 ctx，跳过'); return false }
+      if (!aCtx?.tools?.register) { diag('fish agent ctx 没有 tools.register，跳过'); return false }
+      perAgentDone.add(agent)
+
+      // 直接注册（不依赖 aCtx.effect 是否存在——之前用可选链，effect 缺失时回调根本不跑）
+      const ds = []
+      for (const tool of ALL_TOOLS) {
+        try {
+          const h = aCtx.tools.register(tool)
+          if (typeof h === 'function') ds.push(h)
+          else if (typeof aCtx.tools.unregister === 'function') ds.push(() => aCtx.tools.unregister(tool.name))
+        } catch (e) {
+          diag(`注册 ${tool?.name} 失败：${e?.message ?? e}`)
+        }
+      }
+      diag(`已给 fish agent 注册 ${ds.length}/${ALL_TOOLS.length} 个工具到 own 层（经 ${why}）`)
+
+      // 双 owner：agent 销毁时清（有 effect 才挂，没有也不影响上面已注册的）
+      if (typeof aCtx.effect === 'function') {
+        try {
+          aCtx.effect(() => () => { for (const d of ds) { try { d?.() } catch { /* ignore */ } } })
+        } catch { /* effect 挂不上就靠插件卸载时的 disposers */ }
+      }
+      disposers.push(() => { for (const d of ds) { try { d?.() } catch { /* ignore */ } } })
+      return true
+    } catch (e) {
+      diag(`${why} 处理异常：` + (e?.message ?? e))
+      return false
+    }
+  }
+
   try {
-    const offAgent = ctx.on?.('agent/created', ({ agent } = {}) => {
-      try {
-        if (!agent || perAgentDone.has(agent) || !isFishAgent(agent)) return
-        const aCtx = agent?.ctx
-        if (!aCtx?.tools?.register) return
-        perAgentDone.add(agent)
-        let attached = 0
-        // 双 owner：注册挂在 agent.ctx.effect（agent 销毁即清），disposer 也留在插件 effect（卸载即清）
-        const ownDisposer = aCtx.effect?.(() => {
-          const ds = []
-          for (const tool of ALL_TOOLS) {
-            try {
-              const h = aCtx.tools.register(tool)
-              if (typeof h === 'function') ds.push(h)
-              else if (typeof aCtx.tools.unregister === 'function') ds.push(() => aCtx.tools.unregister(tool.name))
-            } catch (e) {
-              try { ctx?.log?.(`[douyin-for-fish] agent 层工具 ${tool?.name} 注册失败：${e?.message ?? e}`) } catch { /* 无日志口 */ }
-            }
-          }
-          attached = ds.length
-          return () => { for (const d of ds) { try { d?.() } catch { /* ignore */ } } }
-        })
-        disposers.push(() => { if (typeof ownDisposer === 'function') { try { ownDisposer() } catch { /* ignore */ } } })
-        try { ctx?.log?.(`[douyin-for-fish] 已给 fish agent 挂抖音工具（own 层，${attached} 个）`) } catch { /* 无日志口 */ }
-      } catch { /* 单个 agent 失败不影响其他 */ }
-    })
+    const offAgent = ctx.on?.('agent/created', ({ agent } = {}) => { equipFishAgent(agent, 'agent/created') })
     if (typeof offAgent === 'function') disposers.push(offAgent)
+    diag('agent/created 钩子已挂上；fishHome=' + fishHome)
   } catch (e) {
-    try { ctx?.log?.(`[douyin-for-fish] agent/created 钩子未挂上：${e?.message ?? e}`) } catch { /* 无日志口 */ }
+    diag('agent/created 钩子未挂上：' + (e?.message ?? e))
+  }
+  // 兜底（2026-12-13 实测必需）：fish 的会话是常驻的，插件装上/重启时它早建好了，
+  // agent/created 不会再发一次；实测 agent/pre-step 在本插件的 ctx 上也收不到事件。
+  // 于是改用 fish 自己验证过的**主动解析**路子（host-compat/sessions.js:12 resolveHostAgent）：
+  //   typert.lookups.get('agent').resolve(sid) → sessionController.resolveAgent(sid) → ctx.agents.get(sid)
+  // 会话 id 从 fish 台账（home.json / channels.json）和 sessionController.list() 里拿。
+  // 完全不依赖事件，扫描一次即可把已存在的 fish agent 补挂上。
+  const safeGet = (key) => { try { return ctx?.get?.(key) } catch { return null } }
+  // 任何一步卡住都不能拖死扫描（2026-12-13：首扫没留下"扫描完成"，怀疑某个
+  // resolve/list 的 promise 永不 settle），所以每步都套超时。
+  // 注意：成功返回时必须清掉计时器，否则它照常在 ms 之后打一条"超时"假日志
+  // （2026-12-13 踩过：扫描 2.4 秒就跑完了，日志却在之后 8 秒里刷出 23 条"超时"）。
+  const withTimeout = (p, ms, label) => new Promise((resolve) => {
+    let done = false
+    const timer = setTimeout(() => {
+      if (done) return
+      done = true
+      try { diag(`${label} 超时 ${ms}ms`) } catch { /* ignore */ }
+      resolve(null)
+    }, ms)
+    const settle = (v) => {
+      if (done) return
+      done = true
+      try { clearTimeout(timer) } catch { /* ignore */ }
+      resolve(v)
+    }
+    Promise.resolve(p).then(settle, () => settle(null))
+  })
+  // 2026-12-13 实测：真正能拿到 agent 的是 agents.get（同步、立刻返回）；
+  // typert.resolve 与 sessionController.resolveAgent 每次都超时（5s/8s 白等，
+  // 22 个会话一轮就白等两分多钟、刷满日志）。所以把 agents.get 提到最前，
+  // 前两条只在它拿不到时才当兜底，且超时压短。
+  const resolveAgentById = async (sid) => {
+    try {
+      const live = safeGet('agents')?.get?.(sid)
+      if (live) return live
+    } catch { /* 换下一条路 */ }
+    try {
+      const sc = safeGet('sessionController') ?? ctx?.sessionController
+      if (typeof sc?.resolveAgent === 'function') {
+        const got = await withTimeout(sc.resolveAgent(sid), 8000, 'sc.resolveAgent ' + sid)
+        if (got?.error) throw got.error
+        if (got?.agent) return got.agent
+      }
+    } catch { /* 换下一条路 */ }
+    try {
+      const lookup = safeGet('typert')?.lookups?.get?.('agent')
+      if (typeof lookup?.resolve === 'function') {
+        const a = await withTimeout(lookup.resolve(sid), 3000, 'typert.resolve ' + sid)
+        if (a) return a
+      }
+    } catch { /* 都没有 */ }
+    return null
+  }
+  // 已经挂过的会话 id。2026-12-13 实测：每轮都重新 resolve 一遍会撞上
+  // typert.resolve 5s / sc.resolveAgent 8s 全超时（22 个会话刷满日志、白等几十秒）。
+  // 挂成功一次就记账，之后只处理没见过的会话（新会话仍能补上）。
+  const equippedIds = new Set()
+  const sweepFishAgents = async (why) => {
+    let swept = 0
+    let resolved = 0
+    const seenIds = new Set()
+    // 1) 宿主会话列表里 cwd 是她家的那些（台账 + 新会话都在这里）
+    try {
+      const sc = safeGet('sessionController') ?? ctx?.sessionController
+      if (typeof sc?.list === 'function') {
+        const l = await withTimeout(sc.list({}), 8000, 'sc.list')
+        const items = l?.items ?? l?.value?.items ?? []
+        for (const row of items) {
+          const sid = String(row?.sessionId ?? row?.id ?? '')
+          const cwd = normPath(row?.cwd ?? row?.header?.cwd ?? '')
+          if (!sid || seenIds.has(sid)) continue
+          if (!(cwd && (cwd === fishHome || cwd.endsWith('/.dsh-fish/home')))) continue
+          seenIds.add(sid)
+          if (equippedIds.has(sid)) continue
+          try {
+            const a = await resolveAgentById(sid)
+            if (a) { resolved++; if (equipFishAgent(a, why + ' 列表')) { swept++; equippedIds.add(sid) } }
+          } catch { /* 单条失败继续 */ }
+        }
+      }
+    } catch { /* 列表拿不到就只靠台账 */ }
+    diag(`${why} 扫描完成：候选 ${seenIds.size} 条，解析到 agent ${resolved} 个，新挂上 ${swept} 个`)
+    return swept
+  }
+  // 启动后延迟扫一次（避开 60 秒启动窗口），之后每 2 分钟补一次（新会话可能后建）
+  // 注意：不要 unref()。2026-12-13 实测 unref 后首扫从未触发（日志只有"已排程"，
+  // 没有"启动扫描 开始"），DSH 的定时器宿主下 unref 的语义不可靠。这里保留引用，
+  // 由 disposers 里的 clearTimeout/clearInterval 负责清理，插件卸载不会泄漏。
+  // 2026-12-13 实测：裸 setTimeout/setInterval 在 DSH 插件里根本不触发（日志只有"已排程"，
+  // 永远等不到"启动扫描 开始"）。同一个文件里的私信轮询定时器用的是 ctx.effect 包裹，
+  // 那个就能跑。所以这里也包进 ctx.effect，由它管生命周期。
+  try {
+    ctx.effect(() => {
+      const t1 = setTimeout(() => {
+        diag('启动扫描 开始')
+        sweepFishAgents('启动扫描').catch((e) => diag('启动扫描 抛错：' + (e?.message ?? e)))
+      }, 30000)
+      const t2 = setInterval(() => {
+        sweepFishAgents('周期扫描').catch((e) => diag('周期扫描 抛错：' + (e?.message ?? e)))
+      }, 120000)
+      return () => { try { clearTimeout(t1) } catch { /* ignore */ } try { clearInterval(t2) } catch { /* ignore */ } }
+    })
+    diag('主动解析兜底已排程：30 秒后首扫，之后每 2 分钟')
+  } catch (e) {
+    diag('主动解析兜底排程失败：' + (e?.message ?? e))
   }
 
   // DSH 原生设置页 API：读写刷抖音参数（只碰我们自己的配置，不碰 fish 数据）
@@ -660,6 +815,11 @@ export async function apply(ctx /* , config */) {
         const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)) }
         try {
           if (u.pathname === '/api/douyin-for-fish/config' && req.method === 'GET') return json(200, { ok: true, config: readBrowseConfig() })
+          // 手动触发一次 fish agent 补挂（排障用；不改任何数据，只做注册）
+          if (u.pathname === '/api/douyin-for-fish/equip' && req.method === 'POST') {
+            const swept = await sweepFishAgents('手动')
+            return json(200, { ok: true, swept, fishHome })
+          }
           if (u.pathname === '/api/douyin-for-fish/config' && req.method === 'POST') {
             let body = ''
             for await (const c of req) body += c
