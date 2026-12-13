@@ -124,6 +124,51 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 
 ## 安装
 
+### 一键安装（推荐）
+
+`install.mjs` 会自动完成文件层面的全部安装，**跨平台、无需 PowerShell**：
+
+```powershell
+# 1. 进入本仓库（install.mjs 所在目录），先看计划、不落盘：
+node install.mjs --dry-run
+
+# 2. 确认无误后真正安装：
+node install.mjs
+```
+
+它会依次做：
+
+1. **前置检查**：Node ≥ 18、git、npm、Edge、DSH profile 是否存在。
+2. **定位插件源码**：当前目录就是本仓库则直接用；否则自动 clone/pull 到 `~/.dsh/tools/dsh-douyin-for-fish-src`。
+3. **外部助手**：clone `douyin-creator-helper` 到 `~/.dsh/tools/douyin-creator` 并 `npm install`（已装过会跳过/沿用）。
+4. **打包插件**：`npm pack` 到临时目录后复制到稳定位置 `~/.dsh/tools/douyin-for-fish-<版本>.tgz`（打包前清空临时目录里的 `*.tgz`，**避免历史 tgz 被递归打进新包**）。
+5. **装进 profile**：检测到 `dsh` CLI 就用 `dsh plugin --profile <name> add <tgz>`；否则幂等直写 `<profile>/package.json` 的 `dependencies` + `dsh.profile.bundles`（改前自动备份 `.bak-<时间戳>`）再 `pnpm install`。
+
+可覆盖的环境变量（一般不用改）：
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `DSH_HOME` | `~/.dsh` | DSH 主目录 |
+| `DSH_PROFILE` | `desktop` | 目标 profile 名 |
+| `DSH_PROFILE_DIR` | `<DSH_HOME>/profiles/<DSH_PROFILE>` | profile 目录，直接指定则忽略上面两项 |
+| `DY_PLUGIN_REPO` | 本仓库地址 | 插件仓库地址（fork 时改） |
+| `DY_HELPER_REPO` | 外部助手仓库地址 | 助手仓库地址 |
+
+**安装后仍需你本人（脚本不代劳）**：
+
+```powershell
+cd ~/.dsh/tools/douyin-creator
+# ① 有头 Edge 扫码登录（抓 cookie + UA + referer）；换账号用 scan-fresh
+node qr-login.mjs scan
+# ② 抓 IM 模板（首次运行必需，会真发一条测试消息）
+node setup-templates.mjs init
+node setup-templates.mjs send
+# ③ 重启 DSH NEXT，再 POST /api/douyin-for-fish/equip 把 16 工具挂进 fish 工具面
+# ④ 在大肥鱼设置页 → 刷抖音 → 私信许可 勾选要回复的人
+```
+
+### 手动安装
+
 ```powershell
 # 从源码打包（打包前先移走目录里的 *.tgz，避免 npm pack 递归把他们打进去）
 npm pack
