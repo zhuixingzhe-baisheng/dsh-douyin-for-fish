@@ -1,0 +1,40 @@
+{
+  "name": "douyin-for-fish",
+  "version": "0.13.0",
+  "description": "给大肥鱼（dsh-fish）的抖音窗口：解析分享链接、读视频信息与热门评论，返回符合素材契约的 JSON。零依赖，不碰 fish 的数据。",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./client": "./client.js"
+  },
+  "scripts": {
+    "test": "node --test test/tools.test.mjs test/creator.test.mjs test/patrol.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": []
+    }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "douyin",
+    "fish"
+  ],
+  "author": "lead + 大肥鱼",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.2.0-rc.1 <0.3.0-0"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

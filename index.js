@@ -1,0 +1,798 @@
+/**
+ * douyin-for-fish —— 给大肥鱼（dsh-fish）的抖音窗口
+ * ============================================================================
+ * 类型（《外接扩展插件适配规则》§0）：普通工具 + 素材契约。只做这一类。
+ *
+ * v0.2.0 工具面（7 个）：
+ *   读（公开，无需登录）：
+ *     - douyin_resolve_share   解析分享口令/链接 → 视频信息素材
+ *     - douyin_read_comments   读热门评论 → 评论原话素材
+ *   创作者通道（官方 CLI douyin-open-cli，主人已扫码授权）：
+ *     - douyin_creator_auth    授权状态（连接/未连接/缺哪项 scope）
+ *     - douyin_creator_works   我的作品 / 我的收藏 → 作品清单素材
+ *     - douyin_creator_text    读某条作品的口播文稿（≤24000 字）
+ *
+ * 硬规则对照（适配规则 §1）：
+ *   1 不碰人格/好感度/人设                    ✓ 只读公开/自己账号数据
+ *   2 events.jsonl 只追加，本插件不写它        ✓ 数据以素材返回，她自己 growth_commit
+ *   3 不改 config.json 的人格/身份键           ✓
+ *   9 零依赖、无安装脚本                       ✓ dependencies {}
+ *  10 能卸载干净                               ✓ 注册句柄全部收回
+ *  11 不起长期进程、不自己定时                  ⚠ 2026-12-13 用户拍板推翻：新增插件内定时器
+ *                                                定时调起 imapi-poll.mjs（子进程短命令+超时，
+ *                                                不驻留、随插件卸载清理、带并发锁）
+ * ============================================================================
+ */
+
+const NAME = 'douyin-for-fish'
+
+export const name = NAME
+export const inject = ['tools', 'webServer']
+
+import {
+  extractShareUrl,
+  resolveVideoId,
+  fetchItemInfo,
+  fetchComments,
+  buildMaterial,
+  fallbackText,
+} from './lib/douyin.mjs'
+import {
+  resolveCli,
+  cliRun,
+  accountFingerprint,
+  scopeCheck,
+  objectRows,
+  projectAll,
+  worksMaterial,
+} from './lib/creator.mjs'
+import { loadLedger, saveLedger, mergeFloors, patrolMaterial } from './lib/patrol.mjs'
+import { homedir } from 'node:os'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+
+/** 工具一：解析分享口令 → 视频信息素材 */
+const douyinResolveShare = {
+  name: 'douyin_resolve_share',
+  description:
+    '什么时候想起它：收到抖音分享口令或链接、想弄清某条抖音视频「是什么、谁发的、多少赞」的时候。' +
+    '参数 share_text 可以是完整分享口令（含文字和短链）、v.douyin.com 短链、或 www.douyin.com/video/{id} 链接，也可以直接是视频数字 id。' +
+    '返回《素材契约》形状的 JSON（title/facts），抖音拒绝时返回一句说明文本，不会抛错。',
+  parameters: {
+    type: 'object',
+    properties: {
+      share_text: { type: 'string', description: '抖音分享口令原文、短链、视频页链接或视频数字 id' },
+    },
+    required: ['share_text'],
+  },
+  async execute(args) {
+    try {
+      const input = String(args?.share_text || '').trim()
+      if (!input) return '没有收到抖音链接或口令——把分享口令整段发来即可。'
+      const id = await resolveVideoId(input)
+      if (!id) return fallbackText('没能从输入里解析出视频 id', '')
+      const info = await fetchItemInfo(id)
+      if (!info) return fallbackText('视频信息接口没响应', id)
+      const key = `https://www.douyin.com/video/${id}`
+      const at = info.createTime ? new Date(info.createTime * 1000).toISOString() : undefined
+      const material = buildMaterial({ key, title: info.desc, at, info, comments: [] })
+      if (material) return material
+      return fallbackText('数据不完整', id)
+    } catch (e) {
+      return `抖音解析出了岔子（${e?.message ?? e}），稍后再试。`
+    }
+  },
+}
+
+/** 工具二：读热门评论 → 评论原话素材 */
+const douyinReadComments = {
+  name: 'douyin_read_comments',
+  description:
+    '什么时候想起它：想听听某条抖音视频下面大家在说什么、想摘几句评论原话的时候。' +
+    '参数 video 是视频链接（分享口令也行）或数字 id；count 是想要几条（默认 10，最多 30）。' +
+    '返回《素材契约》形状的 JSON（quotes 为评论原话，带点赞数），抖音拒绝时返回一句说明文本，不会抛错。',
+  parameters: {
+    type: 'object',
+    properties: {
+      video: { type: 'string', description: '抖音视频链接、分享口令或数字 id' },
+      count: { type: 'number', description: '想要的热门评论条数，默认 10，最多 30' },
+    },
+    required: ['video'],
+  },
+  async execute(args) {
+    try {
+      const input = String(args?.video || '').trim()
+      const count = Number(args?.count) || 10
+      if (!input) return '没有收到视频链接或 id——发分享口令整段也行。'
+      const id = await resolveVideoId(input)
+      if (!id) return fallbackText('没能从输入里解析出视频 id', '')
+      const [info, comments] = await Promise.all([fetchItemInfo(id), fetchComments(id, count)])
+      if (!comments || !comments.length) return fallbackText('评论接口没响应或这条视频还没有评论', id)
+      const key = `https://www.douyin.com/video/${id}`
+      const title = info?.desc || '抖音视频'
+      const material = buildMaterial({ key, title, info, comments })
+      if (material) return material
+      const materialCommentsOnly = buildMaterial({ key, title, info: null, comments })
+      if (materialCommentsOnly) return materialCommentsOnly
+      return fallbackText('数据不完整', id)
+    } catch (e) {
+      return `抖音评论出了岔子（${e?.message ?? e}），稍后再试。`
+    }
+  },
+}
+
+/** 工具三：创作者授权状态（官方 CLI） */
+const douyinCreatorAuth = {
+  name: 'douyin_creator_auth',
+  description:
+    '什么时候想起它：打算用创作者功能（同步作品、读文稿）之前，或这些工具报「未授权」时，先查抖音授权状态。' +
+    '无需参数。返回是否已连接官方 CLI、账号指纹（脱敏）、缺哪些授权；未连接时提示找主人重新扫码（授权操作由主人完成，不在此工具内做）。',
+  parameters: { type: 'object', properties: {} },
+  async execute() {
+    try {
+      const cli = resolveCli()
+      const res = await cliRun(cli, ['auth', 'status'])
+      const d = res?.data
+      if (!d) return `抖音官方 CLI 没有响应（${res?.error?.message ?? '未知'}）。请主人检查 CLI 安装。`
+      if (d.logged_in === true && d.open_id) {
+        const missing = (d.missing_scopes || []).join(', ')
+        const expired = d.token_expired === true ? '（访问令牌已过期，会在下次调用时自动续期）' : ''
+        return `抖音创作者授权：已连接${expired}。账号指纹：${String(d.open_id).slice(0, 8)}…。` +
+          (missing ? `缺少授权：${missing}（需要主人重新扫码补授权）` : '所需授权齐全。')
+      }
+      const reason = d.reauthorization_reason ? `原因：${d.reauthorization_reason}` : '还没有扫码'
+      return `抖音创作者授权：未连接（${reason}）。请主人用 douyin-open-cli 重新扫码授权（这一步由主人完成）。`
+    } catch (e) {
+      return `授权状态检查出了岔子（${e?.message ?? e}）。`
+    }
+  },
+}
+
+/** 工具四：我的作品 / 我的收藏 → 作品清单素材 */
+const douyinCreatorWorks = {
+  name: 'douyin_creator_works',
+  description:
+    '什么时候想起它：想盘自己的抖音家底——「我最近发了什么」「我收藏了什么」——或创作前回顾已有作品时。' +
+    '参数 source 选 works（我的作品，默认）或 favorites（我的收藏）；count 默认 10（官方上限 10）。' +
+    '返回《素材契约》JSON（facts：每条作品一条，含标题与链接）。需要抖音授权，未连接时会说明。',
+  parameters: {
+    type: 'object',
+    properties: {
+      source: { type: 'string', description: 'works = 我的作品（默认）；favorites = 我的收藏' },
+      count: { type: 'number', description: '条数，默认 10，官方上限 10' },
+    },
+  },
+  async execute(args) {
+    try {
+      const cli = resolveCli()
+      const source = args?.source === 'favorites' ? 'favorites' : 'works'
+      const count = Math.max(1, Math.min(10, Number(args?.count) || 10))
+      const scope = source === 'favorites' ? 'user.video.engagement.records' : 'user.video.list.info'
+      const status = await cliRun(cli, ['auth', 'status'])
+      const scopeMsg = scopeCheck(status?.data, scope)
+      if (scopeMsg) return `抖音创作者授权不足：${scopeMsg}。请主人重新扫码授权。`
+      const fingerprint = await accountFingerprint(cli)
+      if (!fingerprint) return '抖音创作者授权未连接。请主人重新扫码。'
+      const args2 = source === 'favorites' ? ['user', 'favorites', '--count', String(count)] : ['video', 'list', '--count', String(count)]
+      const res = await cliRun(cli, args2)
+      if (res?.error) return `抖音官方 CLI 没有响应（${res.error.message}）。稍后再试。`
+      if (res?.ok !== true) {
+        const code = String((res?.data && (res.data.err_msg || res.data.err_no)) || (res?.error && res.error.code) || '未知')
+        return `抖音请求未完成（${String(code).slice(0, 60)}）。请核对授权或稍后再试。`
+      }
+      const rows = objectRows(res.data, source === 'favorites')
+      const items = projectAll(rows)
+      // 操作后账号一致性核对（照抄 bilibili-dafeiyu 的铁律）
+      const fingerprintAfter = await accountFingerprint(cli)
+      if (fingerprintAfter !== fingerprint) return '抖音账号已经切换，本次数据不返回。请主人重新核对授权。'
+      if (!items.length) return `${source === 'favorites' ? '收藏' : '作品'}列表当前为空（或都被平台过滤了）。`
+      return worksMaterial(items, source === 'favorites' ? '收藏' : '作品')
+    } catch (e) {
+      return `创作者数据出了岔子（${e?.message ?? e}）。稍后再试。`
+    }
+  },
+}
+
+/** 工具五：读作品口播文稿 */
+const douyinCreatorText = {
+  name: 'douyin_creator_text',
+  description:
+    '什么时候想起它：想重读自己某条抖音视频的口播文稿（比如复盘创作、引用自己说过的话）时。' +
+    '参数 id 是作品数字编号（douyin_creator_works 返回的 id）。返回文稿全文（≤24000 字）；没有文稿时会说明。',
+  parameters: {
+    type: 'object',
+    properties: {
+      id: { type: 'string', description: '作品数字编号（来自 douyin_creator_works）' },
+    },
+    required: ['id'],
+  },
+  async execute(args) {
+    try {
+      const cli = resolveCli()
+      const id = String(args?.id || '').trim()
+      if (!/^[1-9][0-9]{0,18}$/.test(id)) return '作品编号无效——用 douyin_creator_works 拿到的数字 id。'
+      const scope = 'user.video.engagement.records'
+      const status = await cliRun(cli, ['auth', 'status'])
+      const scopeMsg = scopeCheck(status?.data, scope)
+      if (scopeMsg) return `抖音创作者授权不足：${scopeMsg}。请主人重新扫码授权。`
+      const fingerprint = await accountFingerprint(cli)
+      if (!fingerprint) return '抖音创作者授权未连接。请主人重新扫码。'
+      let res = await cliRun(cli, ['video', 'text', '--video-id', id])
+      if (res?.error) return `抖音官方 CLI 没有响应（${res.error.message}）。稍后再试。`
+      let data = res?.data
+      while (data && typeof data === 'object' && !('high_quality_text' in data) && data.data && typeof data.data === 'object') data = data.data
+      const text = data && typeof data === 'object' ? data.high_quality_text : null
+      const fingerprintAfter = await accountFingerprint(cli)
+      if (fingerprintAfter !== fingerprint) return '抖音账号已经切换，本次文稿不返回。'
+      if (typeof text !== 'string' || !text.trim()) return `这条作品（${id}）没有可读取的文稿。`
+      return '【我的抖音文稿 · ' + id + '】\n' + text.slice(0, 24000)
+    } catch (e) {
+      return `文稿读取出了岔子（${e?.message ?? e}）。稍后再试。`
+    }
+  },
+}
+
+
+/** 工具六：评论巡检采集（外部助手 oneshot，不发布） */
+const douyinCreatorPatrol = {
+  name: 'douyin_creator_patrol',
+  description:
+    '什么时候想起它：想看看自己抖音作品下有没有观众的新评论时（创作复盘、回复观众前先采集）。' +
+    '参数 work_id 可指定某条作品（不填则自动取最近的作品）；max_works 限制这次检查几条（默认 2，最多 5）。' +
+    '返回《素材契约》JSON（quotes 为新楼层原话）。需要外部助手与创作者登录；未就绪时返回说明文本。',
+  parameters: {
+    type: 'object',
+    properties: {
+      work_id: { type: 'string', description: '指定要检查的作品数字编号（不填取最近的）' },
+      max_works: { type: 'number', description: '本次最多检查几条作品，默认 2，最多 5' },
+    },
+  },
+  async execute(args) {
+    try {
+      const cli = resolveCli()
+      const home = process.env.DSH_HOME || homedir() + '/.dsh'
+      const helperPath = homedir() + '/.dsh/tools/douyin-creator/helper.mjs'
+      if (!existsSync(helperPath)) return '外部助手未安装（' + helperPath + '）。请主人先安装 douyin-creator 助手。'
+      // ① 授权与作品清单
+      const status = await cliRun(cli, ['auth', 'status'])
+      const scopeMsg = scopeCheck(status?.data, 'user.video.list.info')
+      if (scopeMsg) return '抖音创作者授权不足：' + scopeMsg + '。请主人重新扫码授权。'
+      const fingerprint = await accountFingerprint(cli)
+      if (!fingerprint) return '抖音创作者授权未连接。请主人重新扫码。'
+      let workIds = []
+      if (args?.work_id && /^[1-9][0-9]{0,18}$/.test(String(args.work_id))) {
+        workIds = [String(args.work_id)]
+      } else {
+        const maxWorks = Math.max(1, Math.min(5, Number(args?.max_works) || 2))
+        const res = await cliRun(cli, ['video', 'list', '--count', '10'])
+        if (res?.ok !== true) return '抖音官方 CLI 没有响应，稍后再试。'
+        const items = projectAll(objectRows(res.data, false)).filter(Boolean)
+        workIds = items.slice(0, maxWorks).map((x) => x.id)
+      }
+      if (!workIds.length) return '作品列表当前为空，没有可检查的评论。'
+      // ② 助手采集（oneshot）
+      const helperRes = await cliRun('node', [helperPath, 'patrol', '--works', workIds.join(',')], 240000)
+      const payload = helperRes && !helperRes.error ? helperRes : null
+      if (!payload || payload.ok !== true) {
+        const msg = payload?.error || '助手没有返回数据'
+        return '评论巡检没跑成（' + String(msg).slice(0, 120) + '）。若是登录问题，请主人在助手的可见窗口里重新登录创作者中心。'
+      }
+      // ③ 台账合并
+      const ledger = loadLedger(home)
+      const allNew = []
+      let skippedEmoji = 0
+      const errors = payload.errors || []
+      const checkedWorks = []
+      for (const w of payload.works || []) {
+        if (ledger.ownerUid && w.owner !== ledger.ownerUid) return '创作者账号与上次巡检不一致，请主人核对后再试。'
+        ledger.ownerUid = w.owner
+        ledger.nickname = w.nickname || ledger.nickname
+        const r = mergeFloors(ledger, fingerprint.slice(0, 16), w.work, w.floors, w.owner)
+        allNew.push(...r.newFloors)
+        skippedEmoji += r.skippedEmoji
+        checkedWorks.push(w.work)
+      }
+      saveLedger(home, ledger)
+      // ④ 素材
+      const material = patrolMaterial({ works: checkedWorks, newFloors: allNew, skippedEmoji, errors })
+      if (material) return material
+      return '巡检完成：本次没有新的观众评论（检查了 ' + checkedWorks.length + ' 条作品' + (errors.length ? '，' + errors.length + ' 条未成功' : '') + '）。'
+    } catch (e) {
+      return '评论巡检出了岔子（' + (e?.message ?? e) + '）。稍后再试。'
+    }
+  },
+}
+
+
+/** 工具七：回复观众评论（她终审后的公开发送） */
+const douyinCreatorReply = {
+  name: 'douyin_creator_reply',
+  description:
+    '什么时候想起它：你决定要回复某条观众评论、并且已经把回复正文想好时。' +
+    '这是公开发布操作：只在主人明确放行（工具白名单）后才可用；调用前必须先跑 douyin_creator_patrol 拿到楼层，' +
+    '由你自己决定正文（最多 500 字、不含 @ 和链接）。参数 work 作品号、cid 楼层编号、name 观众昵称、text 回复正文。' +
+    '助手会重新核对楼层与回复框指向，发送后核对平台回执；结果不明时保留记录不重发。',
+  parameters: {
+    type: 'object',
+    properties: {
+      work: { type: 'string', description: '作品数字编号（来自 douyin_creator_works 或 patrol）' },
+      cid: { type: 'string', description: '楼层编号（patrol 素材里 url 的 comment_id 参数）' },
+      name: { type: 'string', description: '观众昵称（patrol 素材 quotes 的 by 字段去掉「评论者：」）' },
+      text: { type: 'string', description: '你拟好的回复正文（≤500 字，不含 @ 与链接）' },
+    },
+    required: ['work', 'cid', 'name', 'text'],
+  },
+  async execute(args) {
+    try {
+      const helperPath = homedir() + '/.dsh/tools/douyin-creator/reply.mjs'
+      if (!existsSync(helperPath)) return '外部助手未安装（reply.mjs）。请主人先安装。'
+      const work = String(args?.work || '').trim()
+      const cid = String(args?.cid || '').trim()
+      const name = String(args?.name || '').trim()
+      const text = String(args?.text || '').trim()
+      if (!work || !cid || !name || !text) return '参数不全：需要 work、cid、name、text。'
+      if (text.length > 500) return '回复正文超过 500 字，请缩短后再发。'
+      if (/[@#]http|:http|\/\//.test(text)) return '正文含链接或 @，按安全规则不允许发送。'
+      const res = await cliRun('node', [helperPath, '--work', work, '--cid', cid, '--name', name, '--text', text], 240000)
+      if (!res || res.error) return '回复助手没有响应（' + (res?.error?.message ?? '未知') + '）。稍后再试。'
+      if (res.ok === true) return '回复已发送并核对到平台回执（评论编号 ' + String(res.cid || '').slice(0, 40) + '）。'
+      return '回复没有完成（' + String(res.error || res.state || '未知').slice(0, 160) + '）。' +
+        (res.state === 'unknown' ? '结果不确定，已保留记录等待主人核对，不会自动重发。' : '')
+    } catch (e) {
+      return '回复出了岔子（' + (e?.message ?? e) + '）。稍后再试。'
+    }
+  },
+}
+
+
+/** 工具八：回复抖音私信（全脑统一：正文来自她，助手只负责发送） */
+const douyinSendDm = {
+  name: 'douyin_send_dm',
+  description:
+    '什么时候想起它：你决定要回复某位抖音好友的私信，正文已经想好时（这是 fish 的发送工具，用于桥接投递的回话）。' +
+    '参数 to 是会话显示名（来自桥投递给你的消息），text 是你要发的正文（≤1000 字，不含链接）。' +
+    '助手会在消息页定位会话、发送并核对回执；结果不明时保留记录不重发。',
+  parameters: {
+    type: 'object',
+    properties: {
+      to: { type: 'string', description: '会话显示名（对方昵称）' },
+      text: { type: 'string', description: '回复正文（≤1000 字）' },
+    },
+    required: ['to', 'text'],
+  },
+  async execute(args) {
+    try {
+      const helperPath = homedir() + '/.dsh/tools/douyin-creator/dm.mjs'
+      if (!existsSync(helperPath)) return '私信助手未安装（dm.mjs）。'
+      const to = String(args?.to || '').trim()
+      const text = String(args?.text || '').trim()
+      if (!to || !text) return '参数不全：需要 to 与 text。'
+      if (text.length > 1000) return '正文超过 1000 字，请缩短。'
+      if (/https?:\/\//.test(text)) return '正文含链接，按安全规则不发送。'
+      const res = await cliRun('node', [helperPath, 'send', '--to', to, '--text', text], 240000)
+      if (!res || res.error) return '私信助手没有响应（' + (res?.error?.message ?? '未知') + '）。'
+      if (res.ok === true) return '私信已发送并核对到回执（发给 ' + to + '）。'
+      return '私信发送未完成（' + String(res.error || res.state || '未知').slice(0, 160) + '）。结果不明时不重发。'
+    } catch (e) {
+      return '私信出了岔子（' + (e?.message ?? e) + '）。稍后再试。'
+    }
+  },
+}
+
+/** 工具九：投稿填表（发布永远人工） */
+const douyinCreatorPublish = {
+  name: 'douyin_creator_publish',
+  description:
+    '什么时候想起它：你剪好了一条成片，想投到自己的抖音号时。' +
+    '参数 video 是本机视频文件绝对路径（.mp4/.mov），title 是 1–30 字标题，desc 是 ≤1000 字简介，nickname 是你的抖音创作者昵称。' +
+    '助手只自动填表并核对，**发布按钮必须由你本人在 Edge 窗口里点**；它会等你发布后核对新作品号。不传 video 时返回说明。',
+  parameters: {
+    type: 'object',
+    properties: {
+      video: { type: 'string', description: '本机视频文件绝对路径' },
+      title: { type: 'string', description: '1–30 字标题' },
+      desc: { type: 'string', description: '≤1000 字简介' },
+      nickname: { type: 'string', description: '抖音创作者昵称（核对用）' },
+    },
+    required: ['video', 'title', 'desc', 'nickname'],
+  },
+  async execute(args) {
+    try {
+      const helperPath = homedir() + '/.dsh/tools/douyin-creator/publish.mjs'
+      if (!existsSync(helperPath)) return '投稿助手未安装（publish.mjs）。'
+      const video = String(args?.video || '').trim()
+      const title = String(args?.title || '').trim()
+      const desc = String(args?.desc || '').trim()
+      const nickname = String(args?.nickname || '').trim()
+      if (!video || !title || !desc || !nickname) return '参数不全：需要 video、title、desc、nickname。'
+      if (!existsSync(video)) return '视频文件不存在：' + video.slice(0, 120)
+      if (title.length > 30 || desc.length > 1000) return '标题或简介超长。'
+      const res = await cliRun('node', [helperPath, '--video', video, '--title', title, '--desc', desc, '--nickname', nickname], 900000)
+      if (!res || res.error) return '投稿助手没有响应（' + (res?.error?.message ?? '未知') + '）。'
+      if (res.ok === true) return '作品已发布并核对到作品号（' + (res.id || '') + '）。'
+      if (res.stage === 'awaiting-human') return '表单已填好并核对，请你在 Edge 窗口亲自点「发布」；助手不会替你发布。'
+      return '投稿未完成（' + String(res.error || '未知').slice(0, 180) + '）。'
+    } catch (e) {
+      return '投稿出了岔子（' + (e?.message ?? e) + '）。稍后再试。'
+    }
+  },
+}
+
+
+/** 工具十：读某个抖音会话的真实消息（方案 B：分享卡片含标题/链接/封面） */
+const douyinChatConversation = {
+  name: 'douyin_chat_conversation',
+  description:
+    '什么时候想起它：想知道某个抖音好友/群最近跟你聊了什么、分享了什么视频时（比会话摘要更完整）。' +
+    '参数 name 是会话显示名（可用 douyin_chat_contacts 查）。会打开该会话逐条读真实消息：' +
+    '文字是原话；分享视频会点开取作者、公开文案、作品链接和封面图（封面只是已渲染画面，不代表完整观看或音轨）。' +
+    '一次只读一个会话（约 30–60 秒）；只对 GUI 许可名单里的会话生效。',
+  parameters: {
+    type: 'object',
+    properties: { name: { type: 'string', description: '会话显示名' } },
+    required: ['name'],
+  },
+  async execute(args) {
+    try {
+      const name = String(args?.name || '').trim()
+      if (!name) return '请给出会话显示名。'
+      const helperPath = homedir() + '/.dsh/tools/douyin-creator/dm-read-conversation.mjs'
+      if (!existsSync(helperPath)) return '会话读取助手未安装。'
+      const res = await cliRun('node', [helperPath, '--name', name], 300000)
+      if (!res || res.error) return '读取会话没成功（' + (res?.error?.message ?? '未知') + '）。可能是名字不对或会话列表未加载。'
+      if (res.ok !== true) return '读取会话没成功（' + String(res.error || '未知').slice(0, 160) + '）。'
+      const lines = (res.messages || []).slice(-20).map((m) => {
+        if (m.kind === 'shared-work') {
+          return '[分享视频] 作者：' + (m.author || '未知') +
+            (m.title ? '，文案：' + m.title : '') +
+            (m.url ? '，链接：' + m.url : '') +
+            (m.cover ? '，封面：' + m.cover : '')
+        }
+        return m.text || ''
+      }).filter(Boolean)
+      return '【抖音会话 · ' + name + '】\n' + lines.join('\n') +
+        '\n（封面只是分享卡片的已渲染画面，不代表完整观看或听懂声音。）'
+    } catch (e) {
+      return '读取会话出了岔子（' + (e?.message ?? e) + '）。'
+    }
+  },
+}
+
+
+/** 观看工具工厂（替代引擎的浏览器控制能力，零依赖走外部助手） */
+function watchTool(name, description, params, argv, cmd) {
+  return {
+    name,
+    description,
+    parameters: { type: 'object', properties: params || {}, required: [] },
+    async execute(args) {
+      try {
+        const helperPath = homedir() + '/.dsh/tools/douyin-creator/watch.mjs'
+        if (!existsSync(helperPath)) return '观看助手未安装（watch.mjs）。'
+        const extra = []
+        for (const [k, flag] of Object.entries(argv || {})) {
+          if (args?.[k] != null && String(args[k]) !== '') extra.push('--' + flag, String(args[k]))
+        }
+        const res = await cliRun('node', [helperPath, cmd || name.split('douyinWatch')[1].toLowerCase(), ...extra], 180000)
+        if (!res || res.error) return '抖音操作没成功（' + (res?.error?.message ?? '未知') + '）。'
+        if (res.ok !== true) return '抖音操作没成功（' + String(res.error || '未知').slice(0, 160) + '）。'
+        if (res.path) return '截图已保存到：' + res.path
+        if (res.videoIds?.length) return '搜索「' + (res.query || '') + '」找到这些作品号：' + res.videoIds.join('、')
+        return '当前抖音页面：' + (res.title || res.pageTitle || '') +
+          (res.url ? '\n链接：' + res.url : '') +
+          (res.author ? '\n作者：' + res.author : '') +
+          (res.id ? '\n作品号：' + res.id : '') +
+          (res.note ? '\n' + res.note : '')
+      } catch (e) {
+        return '抖音操作出了岔子（' + (e?.message ?? e) + '）。'
+      }
+    },
+  }
+}
+
+const douyinWatchOpen = watchTool('douyin_open',
+  '什么时候想起它：想打开抖音网页版看看有什么、或需要先进入抖音页面时。打开推荐流（专用 Edge），需要登录或验证码时交给主人操作。返回当前页面信息。',
+  {}, {})
+const douyinWatchNext = watchTool('douyin_next',
+  '什么时候想起它：看完当前视频想换下一条时。切换到下一条抖音视频并返回切换后的状态；不能保证换片成功，以返回的作品号是否变化为准。',
+  {}, {})
+const douyinWatchObserve = watchTool('douyin_status',
+  '什么时候想起它：想知道当前抖音页面在放什么、拿到作品号和作者时。只读当前页面可见信息，文字不能代替视频画面内容。',
+  {}, {}, 'status')
+const douyinWatchScreenshot = watchTool('douyin_screenshot',
+  '什么时候想起它：想看清抖音当前画面的细节时。截图当前可见画面并返回图片路径；文字信息不够时用这个。',
+  {}, { path: 'path' })
+const douyinWatchSearch = watchTool('douyin_search',
+  '什么时候想起它：想主动找某类抖音内容时。参数 query 是搜索词，返回搜到的作品号列表（最多10个）。',
+  { query: { type: 'string', description: '搜索关键词' } }, { query: 'query' })
+
+
+/** 一趟刷抖音：仿 fish browse.js 的 gather()，只读、永不抛出、素材不是指令 */
+const douyinBrowse = {
+  name: 'douyin_browse',
+  description:
+    '什么时候想起它：你醒来到上网时段、想看看世界上有什么新鲜事、或主人问「今天刷到什么」时。' +
+    '一趟刷抖音：从推荐流取候选（推荐流优先，其次是你许可会话里别人分享的视频），' +
+    '按"值不值得停"排序（时长/点赞/来源，不掺你的喜好），过滤看过的和关键词，深读文案与作者，' +
+    '返回带出处的素材——看到什么、信不信、要不要记下来，全由你决定。' +
+    '可选 query 只用于你主动想找某个话题时（不内置关键词）。一次约 40 秒。',
+  parameters: {
+    type: 'object',
+    properties: {
+      query: { type: 'string', description: '可选的主动搜索词；不填就只看推荐流和分享' },
+      top: { type: 'number', description: '这趟最多几条（默认 4）' },
+    },
+  },
+  async execute(args) {
+    try {
+      const helperPath = homedir() + '/.dsh/tools/douyin-creator/browse.mjs'
+      if (!existsSync(helperPath)) return '刷抖音助手未安装（browse.mjs）。'
+      const argv = ['node', helperPath]
+      if (args?.query) argv.push('--query', String(args.query).slice(0, 100))
+      if (args?.top) argv.push('--top', String(Math.max(1, Math.min(10, Number(args.top) || 4))))
+      const res = await cliRun('node', argv.slice(1), 180000)
+      if (!res || res.error) return '这趟没刷成（' + (res?.error?.message ?? '未知') + '），不影响下次。'
+      if (res.text) return res.text
+      const facts = (res.facts || []).map(f => f.label + '：' + f.value).join('；')
+      return '抖音这趟没逛到东西（' + facts + '）。平台这会儿没给，不是故障。'
+    } catch (e) {
+      return '这趟没刷成（' + (e?.message ?? e) + '），不影响下次。'
+    }
+  },
+}
+
+export async function apply(ctx /* , config */) {
+  const disposers = []
+  const register = (tool) => {
+    try {
+      const handle = ctx?.tools?.register?.(tool)
+      if (typeof handle === 'function') disposers.push(handle)
+      else disposers.push(() => ctx?.tools?.unregister?.(tool.name))
+    } catch (e) {
+      try { ctx?.log?.(`[douyin-for-fish] 工具 ${tool?.name} 注册失败：${e?.message ?? e}`) } catch { /* 没有日志口就算了 */ }
+    }
+  }
+  register(douyinResolveShare)
+  register(douyinReadComments)
+  register(douyinCreatorAuth)
+  register(douyinCreatorWorks)
+  register(douyinCreatorText)
+  register(douyinCreatorPatrol)
+  register(douyinCreatorReply)
+  register(douyinCreatorPublish)
+  register(douyinChatConversation)
+  register(douyinWatchSearch)
+  register(douyinBrowse)
+  register(douyinWatchScreenshot)
+  register(douyinWatchObserve)
+  register(douyinWatchNext)
+  register(douyinWatchOpen)
+  register(douyinSendDm)
+
+  // ---- 让 16 个抖音工具真正进入大肥鱼会话的工具面（2026-12-13）----
+  // 根因：fish 1.3.2 的 restrict 只收窄 inherited（祖先）层；注册在 douyin-for-fish
+  // 自己 ctx 上的工具，对 fish 的 agent 既不在 own 层也不在 inherited 层（不同作用域），
+  // 于是被判「这台机器上没有」，她伸手就落空。宿主源码（restrict.js:1320 引）里
+  // own.tools 里的工具直接进 visible、不过 admits。按 dsh-doc practices §19：
+  // 在 agent/created 里把工具注册到 fish agent 的 agent.ctx（own 层），直接可见、
+  // restrict 收不掉；guard 按 config.tools.allow 放行（16 个都在白名单里）。
+  const ALL_TOOLS = [
+    douyinResolveShare, douyinReadComments, douyinCreatorAuth, douyinCreatorWorks,
+    douyinCreatorText, douyinCreatorPatrol, douyinCreatorReply, douyinCreatorPublish,
+    douyinChatConversation, douyinWatchSearch, douyinBrowse, douyinWatchScreenshot,
+    douyinWatchObserve, douyinWatchNext, douyinWatchOpen, douyinSendDm,
+  ]
+  // fish 的家：herDir = <root>/home，root 默认 ~/.dsh-fish（可用 DSH_FISH_HOME 覆盖）
+  const normPath = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+  const fishHome = normPath((process.env.DSH_FISH_HOME || homedir() + '/.dsh-fish') + '/home')
+  const agentCwd = (agent) => normPath(
+    agent?.session?.header?.cwd || agent?.header?.cwd || agent?.session?.cwd || agent?.cwd || ''
+  )
+  // 已知她的会话 id（cwd 拿不到时兜底认人，轮换/桥会话都在这里）
+  const herSessionIds = (() => {
+    const ids = new Set()
+    try {
+      const h = JSON.parse(readFileSync(homedir() + '/.dsh-fish/home.json', 'utf8'))
+      if (h.sessionId) ids.add(String(h.sessionId).replace(/^session-/, ''))
+      for (const k of Object.keys(h.pressureRoomIds || {})) ids.add(String(k).replace(/^session-/, ''))
+      if (Array.isArray(h.pressureRoomIds)) for (const s of h.pressureRoomIds) ids.add(String(s).replace(/^session-/, ''))
+    } catch { /* 台账读不到就只靠 cwd */ }
+    try {
+      const c = JSON.parse(readFileSync(homedir() + '/.dsh-fish/channels.json', 'utf8'))
+      for (const v of Object.values(c)) if (v && typeof v === 'object') {
+        for (const s of Object.values(v)) if (typeof s === 'string' && s.startsWith('session-')) ids.add(s.replace(/^session-/, ''))
+      }
+    } catch { /* 同上 */ }
+    return ids
+  })()
+  const agentSessionId = (agent) => String(
+    agent?.session?.header?.id || agent?.session?.id || agent?.header?.id || ''
+  ).replace(/^session-/, '')
+  const isFishAgent = (agent) => {
+    const cwd = agentCwd(agent)
+    if (cwd && (cwd === fishHome || cwd.endsWith('/.dsh-fish/home'))) return true
+    const sid = agentSessionId(agent)
+    return !!(sid && herSessionIds.has(sid))
+  }
+  const perAgentDone = new WeakSet()
+  try {
+    const offAgent = ctx.on?.('agent/created', ({ agent } = {}) => {
+      try {
+        if (!agent || perAgentDone.has(agent) || !isFishAgent(agent)) return
+        const aCtx = agent?.ctx
+        if (!aCtx?.tools?.register) return
+        perAgentDone.add(agent)
+        let attached = 0
+        // 双 owner：注册挂在 agent.ctx.effect（agent 销毁即清），disposer 也留在插件 effect（卸载即清）
+        const ownDisposer = aCtx.effect?.(() => {
+          const ds = []
+          for (const tool of ALL_TOOLS) {
+            try {
+              const h = aCtx.tools.register(tool)
+              if (typeof h === 'function') ds.push(h)
+              else if (typeof aCtx.tools.unregister === 'function') ds.push(() => aCtx.tools.unregister(tool.name))
+            } catch (e) {
+              try { ctx?.log?.(`[douyin-for-fish] agent 层工具 ${tool?.name} 注册失败：${e?.message ?? e}`) } catch { /* 无日志口 */ }
+            }
+          }
+          attached = ds.length
+          return () => { for (const d of ds) { try { d?.() } catch { /* ignore */ } } }
+        })
+        disposers.push(() => { if (typeof ownDisposer === 'function') { try { ownDisposer() } catch { /* ignore */ } } })
+        try { ctx?.log?.(`[douyin-for-fish] 已给 fish agent 挂抖音工具（own 层，${attached} 个）`) } catch { /* 无日志口 */ }
+      } catch { /* 单个 agent 失败不影响其他 */ }
+    })
+    if (typeof offAgent === 'function') disposers.push(offAgent)
+  } catch (e) {
+    try { ctx?.log?.(`[douyin-for-fish] agent/created 钩子未挂上：${e?.message ?? e}`) } catch { /* 无日志口 */ }
+  }
+
+  // DSH 原生设置页 API：读写刷抖音参数（只碰我们自己的配置，不碰 fish 数据）
+  const CONFIG_FILE = homedir() + '/.dsh/tools/douyin-creator/browse-config.json'
+  const DEFAULTS = { topN: 4, deepRead: 6, seenDays: 7, avoid: ['恐怖', '血腥', '鬼畜', '政治'], sources: ['feed', 'share', 'search'], maxFeedScrolls: 3, maxShareChats: 3 }
+  const readBrowseConfig = () => {
+    try { return { ...DEFAULTS, ...JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) } } catch { return { ...DEFAULTS } }
+  }
+  try {
+    ctx.effect(() => ctx.webServer.register({
+      kind: 'prefix', path: '/api/douyin-for-fish',
+      handler: async (req, res) => {
+        const u = new URL(req.url, 'http://127.0.0.1')
+        const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)) }
+        try {
+          if (u.pathname === '/api/douyin-for-fish/config' && req.method === 'GET') return json(200, { ok: true, config: readBrowseConfig() })
+          if (u.pathname === '/api/douyin-for-fish/config' && req.method === 'POST') {
+            let body = ''
+            for await (const c of req) body += c
+            const p = JSON.parse(body)
+            const num = (k, d, lo, hi) => { const v = Number(p[k]); return Number.isFinite(v) && v >= lo && v <= hi ? v : d }
+            const cfg = {
+              topN: num('topN', 4, 1, 20), deepRead: num('deepRead', 6, 1, 20),
+              seenDays: num('seenDays', 7, 1, 60), maxFeedScrolls: num('maxFeedScrolls', 3, 1, 10),
+              maxShareChats: num('maxShareChats', 3, 0, 10),
+              avoid: Array.isArray(p.avoid) ? p.avoid.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 40)).slice(0, 20) : DEFAULTS.avoid,
+              sources: ['feed', 'share', 'search'],
+            }
+            const file = CONFIG_FILE
+            const mkdir = (await import('node:fs/promises')).mkdir
+            await mkdir(file.substring(0, file.lastIndexOf('/')), { recursive: true })
+            writeFileSync(file, JSON.stringify(cfg, null, 2))
+            return json(200, { ok: true, config: cfg })
+          }
+          // 私信许可名单：读/写 dm-allowlist.json + 抓取会话列表（助手 oneshot）
+          if (u.pathname === '/api/douyin-for-fish/allowlist' && req.method === 'GET') {
+            let allowed = []
+            try { allowed = JSON.parse(readFileSync(homedir() + '/.dsh/tools/douyin-creator/dm-allowlist.json', 'utf8')).names || [] } catch { /* 空名单 */ }
+            let conversations = []
+            let error = ''
+            try {
+              const helper = homedir() + '/.dsh/tools/douyin-creator/dump-conversations.mjs'
+              if (existsSync(helper)) {
+                const r = await cliRun('node', [helper], 180000)
+                if (r?.ok === true) conversations = r.conversations || []
+                else error = r?.error || '会话列表读取失败'
+              } else error = '会话抓取助手未安装'
+            } catch (e) { error = String(e?.message ?? e).slice(0, 160) }
+            return json(200, { ok: true, allowed, conversations, error })
+          }
+          if (u.pathname === '/api/douyin-for-fish/allowlist' && req.method === 'POST') {
+            let body = ''
+            for await (const c of req) body += c
+            const p = JSON.parse(body)
+            if (!Array.isArray(p.names)) return json(400, { ok: false, error: 'names 必须是数组' })
+            const names = p.names.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 80)).slice(0, 50)
+            const file = homedir() + '/.dsh/tools/douyin-creator/dm-allowlist.json'
+            const mkdir = (await import('node:fs/promises')).mkdir
+            await mkdir(file.substring(0, file.lastIndexOf('/')), { recursive: true })
+            writeFileSync(file, JSON.stringify({ names, savedAt: new Date().toISOString() }, null, 2))
+            return json(200, { ok: true, names })
+          }
+          // 私信桥参数：读/写 bridge-config.json（dm.mjs 每次运行现读）
+          if (u.pathname === '/api/douyin-for-fish/bridge-config' && req.method === 'GET') {
+            const DEFAULTS = { debounceMs: 3000, maxMessages: 12, maxTextChars: 6000, fishPort: 9876, readerTimeoutMs: 300000 }
+            try { return json(200, { ok: true, config: { ...DEFAULTS, ...JSON.parse(readFileSync(homedir() + '/.dsh/tools/douyin-creator/bridge-config.json', 'utf8')) } }) }
+            catch { return json(200, { ok: true, config: DEFAULTS }) }
+          }
+          if (u.pathname === '/api/douyin-for-fish/bridge-config' && req.method === 'POST') {
+            let body = ''
+            for await (const c of req) body += c
+            const p = JSON.parse(body)
+            const num = (k, d, lo, hi) => { const v = Number(p[k]); return Number.isFinite(v) && v >= lo && v <= hi ? v : d }
+            const cfg = {
+              debounceMs: num('debounceMs', 3000, 500, 120000),
+              maxMessages: num('maxMessages', 12, 1, 50),
+              maxTextChars: num('maxTextChars', 6000, 500, 30000),
+              fishPort: num('fishPort', 9876, 1024, 65535),
+              readerTimeoutMs: num('readerTimeoutMs', 300000, 30000, 900000),
+            }
+            writeFileSync(homedir() + '/.dsh/tools/douyin-creator/bridge-config.json', JSON.stringify(cfg, null, 2))
+            return json(200, { ok: true, config: cfg })
+          }
+          return json(404, { ok: false, error: 'not found' })
+        } catch (e) { return json(400, { ok: false, error: String(e?.message ?? e).slice(0, 200) }) }
+      },
+    }), 'douyin-for-fish: settings API')
+  } catch (e) { try { ctx?.log?.('[douyin-for-fish] settings route failed: ' + e.message) } catch {} }
+
+  // ---- 私信轮询定时器（2026-12-13 用户拍板：推翻头部规则 §11「不自己定时」）----
+  // 定时器属于本插件的 effect：DSH 关/插件卸载时随 disposeAll 清理，不残留进程。
+  // 轮询本体是 oneshot 脚本 imapi-poll.mjs（纯 HTTP，免浏览器），这里只负责按周期调起它。
+  {
+    const POLL_FILE = homedir() + '/.dsh/tools/douyin-creator/imapi-poll.mjs'
+    const POLL_CONFIG = homedir() + '/.dsh/tools/douyin-creator/poll-config.json'
+    // timerEnabled 是新开关（旧版代码只认 enabled）。这样可让当前正在运行的旧版定时器
+    // 读 enabled=false 立即停下（止血，不再用畸形 execPath 起 DSH 实例），
+    // 而重启加载新代码后读 timerEnabled=true 正常启用安全版定时器。
+    const POLL_DEFAULTS = { timerEnabled: true, intervalMs: 300000, timeoutMs: 360000, startDelayMs: 90000 }
+    const readPollConfig = () => {
+      try { return { ...POLL_DEFAULTS, ...JSON.parse(readFileSync(POLL_CONFIG, 'utf8')) } } catch { return { ...POLL_DEFAULTS } }
+    }
+    // Electron 里 process.execPath 指向 DSH NEXT.exe（不是 node.exe）——
+    // 用它起子进程会启动一个全新 DSH 实例、抢单实例锁、拖死启动。必须显式解析 node。
+    const NODE_BIN = (() => {
+      const p = process.env.ProgramFiles || 'C:\\Program Files'
+      const candidate = p + '\\nodejs\\node.exe'
+      return existsSync(candidate) ? candidate : 'node'
+    })()
+    let pollTimer = null
+    let pollRunning = false       // 并发锁：上一趟没结束不启动下一趟，避免 Cookie/签名重放互相踩
+    const runPoll = async () => {
+      if (pollRunning) return
+      const cfg = readPollConfig()
+      if (!cfg.timerEnabled) return
+      if (!existsSync(POLL_FILE)) return
+      pollRunning = true
+      try {
+        const res = await cliRun(NODE_BIN, [POLL_FILE], cfg.timeoutMs)
+        // imapi-poll 输出一行 JSON；有 error 说明这趟失败，留日志给排查（下轮靠 reply 缓存自愈）
+        if (res?.error) {
+          try { ctx?.log?.(`[douyin-for-fish] 私信轮询失败：${res.error.message}`) } catch { /* 无日志口 */ }
+        }
+      } catch (e) {
+        try { ctx?.log?.(`[douyin-for-fish] 私信轮询异常：${e?.message ?? e}`) } catch { /* 无日志口 */ }
+      } finally {
+        pollRunning = false
+      }
+    }
+    // 首轮延迟 90 秒（彻底避开 60 秒启动窗口，宿主完全就绪后才开跑），之后按配置周期
+    try {
+      ctx.effect(() => {
+        const first = setTimeout(() => { runPoll(); pollTimer = setInterval(runPoll, Math.max(60000, readPollConfig().intervalMs)) }, readPollConfig().startDelayMs)
+        return () => {
+          clearTimeout(first)
+          if (pollTimer) clearInterval(pollTimer)
+        }
+      })
+    } catch { /* 没有 effect 能力就靠返回值清理 */ }
+    // 用返回值兜底清理（部分宿主对 ctx.effect 的回调返回值处理不同）
+    disposers.push(() => {
+      if (pollTimer) clearInterval(pollTimer)
+    })
+  }
+
+  const disposeAll = () => {
+    for (const d of disposers) { try { d?.() } catch { /* 已被宿主回收就算了 */ } }
+    disposers.length = 0
+  }
+  try { ctx?.effect?.(() => disposeAll()) } catch { /* 没有 effect 就靠返回值 */ }
+  return disposeAll
+}

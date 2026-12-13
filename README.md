@@ -1,0 +1,114 @@
+# dsh-douyin-for-fish
+
+给大肥鱼（[dsh-fish](https://github.com/mochi-fish/dsh-fish)）的抖音窗口插件：解析分享口令、读视频与热门评论、创作者通道、私信自动回复、自主观看，并接入 fish 的原生设置页。
+
+> **定位**：这是一个与个人本地环境深度定制的实验性项目，不是开箱即用的通用插件。插件本体零第三方依赖，但**后台轮询、私信发送、看图能力依赖仓库外的助手脚本和已登录的抖音会话**（见下文「外部依赖」）。请在理解数据流后再决定是否使用。
+
+## 它做什么
+
+1. **16 个工具**供 fish 按需调用（读素材 / 创作者通道 / 私信 / 观看）。
+2. **后台私信自动回复**：插件内定时器每 5 分钟跑一次纯 HTTP 轮询（走抖音 IM 的 protobuf 接口，无需浏览器），读到对方新消息 → 通过 fish 的 `/say` 投递 → 取回她说出口的那句话 → 纯 HTTP 发回。**绕开 fish 工具面限制**（见下文）。
+3. **看图**：把视频抽 9 帧拼成九宫格，base64 喂给 fish 的 `/say`，她用 `read_image` 直接看画面。
+4. **DSH 原生设置页**：在大肥鱼设置页里以子标签形式提供「浏览设置 / 私信桥参数 / 私信许可」三个子页面，许可名单可勾选、昵称旁显示 sec_uid 便于核对身份。
+
+## 工具清单（16 个）
+
+| 分类 | 工具名 | 用途 |
+| --- | --- | --- |
+| 公开读取 | `douyin_resolve_share` | 分享口令/链接 → 视频信息（作者/点赞/评论/分享/发布时间） |
+| 公开读取 | `douyin_read_comments` | 视频 → 热门评论原话 |
+| 创作者通道 | `douyin_creator_auth` | 授权状态（脱敏账号指纹 + 缺失 scope） |
+| 创作者通道 | `douyin_creator_works` | 自己的作品 / 收藏清单 |
+| 创作者通道 | `douyin_creator_text` | 某条作品的口播文稿 |
+| 创作者通道 | `douyin_creator_patrol` | 作品下的新评论（台账持久化） |
+| 创作者通道 | `douyin_creator_reply` | 回评论 |
+| 私信 | `douyin_send_dm` | 发私信 |
+| 私信 | `douyin_chat_conversation` | 会话列表 / 消息读取 |
+| 创作者通道 | `douyin_creator_publish` | 投稿（走创作者后台，人工确认发布） |
+| 观看 | `douyin_open` | 打开播放窗口 |
+| 观看 | `douyin_next` | 下一条 |
+| 观看 | `douyin_status` | 当前播放状态 |
+| 观看 | `douyin_screenshot` | 当前画面截图 |
+| 观看 | `douyin_search` | 搜索 |
+| 观看 | `douyin_browse` | 仿 B 站「刷抖音」：推荐流优先 → 私信分享 → 搜索，topN/deepRead 可配，封面交图片模型看 |
+
+公开读取接口（`iesdouyin.com`）是**非官方**的，随时可能改版或风控；失败时返回一句说明文本，不抛错、不当素材。
+
+## 架构与数据流
+
+```
+[插件内定时器 poll-config.json]
+        │ 每 5 分钟
+        ▼
+imapi-poll.mjs  ──纯 HTTP/protobuf──▶ 抖音 IM（读全部会话消息）
+        │ 筛出对方新消息（靠 f14=发送者 sec_uid 判方向，排除自己）
+        ▼
+POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 channel 落分对话）
+        │ herReply（只取她说出口的 utterance，过滤思考/工具回执/拒绝收尾）
+        ▼
+纯 HTTP/protobuf 发送 ──▶ 抖音 IM（回同一会话）
+```
+
+**为什么要绕开工具面**：这 16 个工具注册在插件自己的作用域，fish 的会话 `view.visible` 看不到它们（她的工具面只认自己 registered 集合里的名字），主动调用会报「这台机器上没有」。因此后台回复链路用 `POST /say` 直接投递与取回，不依赖 fish 主动调工具。仓库里同时有一段 `agent/created` 钩子，尝试把工具注册到 fish agent 的 own 层——这是 experimental 的修复，**尚未验证**，不影响上面这条已经在跑的链路。
+
+**看视频**：`feed-video.mjs` 从会话点开分享卡 → 抽 9 帧 → ffmpeg 拼 3×3 → base64 塞进 `/say` 的 `image` 字段。必须走「从会话点开卡片」这条路；直接开 `/video/{id}` 会撞登录墙或全黑。
+
+## 外部依赖（仓库外，需自行准备）
+
+本仓库只含插件本体。要跑后台链路，需要另外准备 `~/.dsh/tools/douyin-creator/`：
+
+| 脚本 | 作用 |
+| --- | --- |
+| `imapi-poll.mjs` | 纯 HTTP 读私信 + 投递 fish + 发回（主链路） |
+| `imapi-conversations.mjs` | 纯 HTTP 抓会话列表（设置页许可勾选的数据源） |
+| `dm.mjs` | 早期浏览器版轮询（已被 imapi 版取代，保留备用） |
+| `feed-video.mjs` | 视频抽帧拼九宫格喂鱼 |
+| `pb-decode.mjs` / `pb-editor.mjs` | protobuf 线格式解码 / 请求改写 |
+| `creator-state.json` | Playwright storageState（登录凭证，**绝不入库**） |
+| `imapi-names.json` / `imapi-seen.json` / `dm-allowlist.json` | 昵称表 / 已见消息去重 / 许可名单 |
+
+前置：`douyin-open-cli`（官方 CLI，扫码授权一次）、Playwright-core + Edge（抓包/登录用）、ffmpeg、Node ≥ 20。
+
+## 安装
+
+```powershell
+# 从源码打包（打包前先移走目录里的 *.tgz，避免 npm pack 递归把他们打进去）
+npm pack
+# 用 DSH 的插件管理器安装生成的 tgz，或直接放进 profile 的 node_modules
+```
+
+插件通过 `cordis.patch.yml` 注入（`id: douyin-for-fish`）。
+
+## 配置
+
+- **许可名单**：DSH 大肥鱼设置页 → 刷抖音 → 私信许可（写 `dm-allowlist.json`）。只有名单里的人会被投递给鱼。
+- **轮询参数**：`~/.dsh/tools/douyin-creator/poll-config.json`
+  - `timerEnabled` 总开关；`intervalMs` 周期（默认 300000 = 5 分钟）；`startDelayMs` 首轮延迟（默认 90000，**别调小**：启动窗口内跑子进程会触发宿主 60 秒启动超时）；`timeoutMs` 单趟超时。
+- **桥参数**：设置页「私信桥参数」子页（`bridge-config.json`）：防抖窗口、每趟条数、最多条数、看图开关等。
+- **fish 白名单**：把工具名写进 `~/.dsh-fish/config.json` 的 `tools.allow`（16 个名字见上表）。
+
+⚠️ **关键坑**：插件内定时器必须用真正的 `node.exe` 起子进程，不能用 `process.execPath`——在 Electron 宿主里后者指向 `DSH NEXT.exe`，会启动一个新的 DSH 实例抢单实例锁，导致宿主启动失败。
+
+## 隐私与安全
+
+- 仓库**不含**任何 cookie / token / sec_uid 真实值 / 账号 UID；登录态只存在仓库外的 `creator-state.json`。
+- 私信桥一律以 `guest:true / owner:false` 投递，不把抖音来客当成鱼的主人。
+- 回复只发送她「说出口」的那一句：过滤思考过程、growth 判断、工具回执，以及「不回 / 不再答」这类拒绝收尾（她说不回就不发）。
+- 去重靠消息签名，方向靠发送者 sec_uid，避免把鱼自己的旧回复当新消息造成自我回声循环。
+
+## 已知限制
+
+- 会话昵称解析偶尔失败，回退显示为「用户+sec_uid 后 8 位」；群聊名可能显示不全。
+- `agent/created` 的 own 层工具注册修复为实验性，未验证 fish 能否主动调用；当前稳定链路是 `POST /say` 绕开方案。
+- 抖音 IM 与公开接口都是非官方/逆向所得，改版即可能失效。
+- 高度个人定制（路径、账号、许可名单），通用部署需要自行适配助手脚本。
+
+## 测试
+
+```bash
+npm test   # node --test test/tools.test.mjs test/creator.test.mjs test/patrol.test.mjs
+```
+
+## 许可
+
+MIT — 见 [LICENSE](LICENSE)（如有）。作者：lead + 大肥鱼。

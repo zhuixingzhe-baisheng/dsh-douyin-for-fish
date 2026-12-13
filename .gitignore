@@ -1,0 +1,21 @@
+# 打包产物（npm pack 会递归把他们打进新包，绝不入库）
+*.tgz
+
+# 依赖与运行时
+node_modules/
+*.log
+
+# 凭证与本地状态（即使误放进目录也不入库）
+creator-state.json
+*state.json
+imapi-seen.json
+dm-seen.json
+imapi-names.json
+dm-allowlist.json
+poll-config.json
+bridge-config.json
+browse-config.json
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db

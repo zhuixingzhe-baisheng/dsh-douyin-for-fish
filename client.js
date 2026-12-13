@@ -1,0 +1,401 @@
+/**
+ * client.js —— douyin-for-fish 的 DSH 原生设置页（设置 → 大肥鱼·刷抖音）
+ * 仿 @ssamurias/dsh-fish/lib/client.js 的 settings.section 插槽模式。
+ * 数据流：section ⇄ 同源 fetch /api/douyin-for-fish/config ⇄ 我们自己的 browse-config.json
+ * 不碰 fish 的数据、不碰人格、不写事件流。
+ */
+window.__ModuleLoader__.load({
+  id: 'douyin-for-fish',
+  factory: (require) => {
+    const module = { exports: {} }
+    const exports = module.exports
+    Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' })
+
+    const React = require('react')
+    const h = React.createElement
+    const { useState, useEffect } = React
+    const NS = 'douyin-for-fish-settings'
+    const API = '/api/douyin-for-fish/config'
+    const S = s => s // 占位（fish 的 S() 是翻译函数，我们直接中文）
+
+    const css = `
+.dfish-douyin{font-family:inherit;max-width:760px}
+.dfish-douyin h3{font-size:15px;margin:18px 0 8px;border-bottom:1px solid var(--dsw-alias-border-l2,#e5e5e5);padding-bottom:5px}
+.dfish-douyin .row{display:flex;align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap}
+.dfish-douyin .row label{min-width:170px;font-size:13px}
+.dfish-douyin input[type=number]{width:78px;padding:5px 8px;border:.5px solid var(--dsw-alias-border-l2,#ccc);border-radius:5px;background:var(--dsw-alias-background-primary,#fff);color:var(--dsw-alias-label-primary,#222)}
+.dfish-douyin input[type=text]{flex:1;min-width:200px;padding:5px 8px;border:.5px solid var(--dsw-alias-border-l2,#ccc);border-radius:5px;background:var(--dsw-alias-background-primary,#fff);color:var(--dsw-alias-label-primary,#222)}
+.dfish-douyin .hint{font-size:12px;color:var(--dsw-alias-label-tertiary,#888)}
+.dfish-douyin button{padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer;margin-right:8px}
+.dfish-douyin button:disabled{opacity:.5;cursor:default}
+.dfish-douyin button.ghost{background:var(--dsw-alias-background-tertiary,#eef2f7);color:var(--dsw-alias-label-primary,#333)}
+.dfish-douyin .msg{font-size:13px;padding:8px 11px;border-radius:5px;background:var(--dsw-alias-background-success,#e8f7ee);color:var(--dsw-alias-label-success,#166534);margin:10px 0}
+.dfish-douyin .err{background:#fee;color:#b91c1c}
+.dfish-douyin code{font-size:12px;background:var(--dsw-alias-background-tertiary,#eef2f7);padding:2px 5px;border-radius:4px}
+`
+
+    function DouyinSection() {
+      const [cfg, setCfg] = useState(null)
+      const [avoidText, setAvoidText] = useState('')
+      const [msg, setMsg] = useState('')
+      const [err, setErr] = useState('')
+      const [busy, setBusy] = useState(false)
+      const [allowed, setAllowed] = useState([])
+      const [convos, setConvos] = useState([])
+      const [convoErr, setConvoErr] = useState('')
+      const [allowBusy, setAllowBusy] = useState(false)
+      const [allowMsg, setAllowMsg] = useState('')
+
+      useEffect(() => {
+        let alive = true
+        fetch(API, { cache: 'no-store' })
+          .then(r => r.json())
+          .then(j => {
+            if (!alive) return
+            if (j.ok) { setCfg(j.config); setAvoidText((j.config.avoid || []).join('，')) }
+            else setErr(j.error || '设置读取失败')
+          })
+          .catch(e => { if (alive) setErr(String(e?.message ?? e)) })
+        return () => { alive = false }
+      }, [])
+
+      // 加载私信许可名单 + 会话列表（会话抓取约 15 秒，异步不阻塞设置表单）
+      useEffect(() => {
+        let alive = true
+        fetch('/api/douyin-for-fish/allowlist', { cache: 'no-store' })
+          .then(r => r.json())
+          .then(j => {
+            if (!alive) return
+            if (j.ok) { setAllowed(j.allowed || []); setConvos(j.conversations || []); setConvoErr(j.error || '') }
+            else setConvoErr(j.error || '许可名单读取失败')
+          })
+          .catch(e => { if (alive) setConvoErr(String(e?.message ?? e)) })
+        return () => { alive = false }
+      }, [])
+
+      function toggleAllow(name) {
+        setAllowed(a => a.includes(name) ? a.filter(x => x !== name) : [...a, name])
+      }
+
+      async function saveAllow() {
+        setAllowBusy(true); setAllowMsg('')
+        try {
+          const r = await fetch('/api/douyin-for-fish/allowlist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ names: allowed }),
+          })
+          const j = await r.json()
+          setAllowMsg(j.ok ? '已保存 ' + allowed.length + ' 个许可会话（立即生效）' : (j.error || '保存失败'))
+        } catch (e) { setAllowMsg(String(e?.message ?? e)) }
+        finally { setAllowBusy(false) }
+      }
+
+      const setNum = (k, v) => setCfg(c => ({ ...c, [k]: v }))
+
+      async function save() {
+        if (!cfg) return
+        setBusy(true); setMsg(''); setErr('')
+        try {
+          const body = {
+            ...cfg,
+            avoid: avoidText.split(/[,，]/).map(s => s.trim()).filter(Boolean).slice(0, 20),
+            sources: ['feed', 'share', 'search'],
+          }
+          const r = await fetch(API, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          })
+          const j = await r.json()
+          if (j.ok) { setCfg(j.config); setMsg('已保存，下一次刷抖音生效（无需重启）') }
+          else setErr(j.error || '保存失败')
+        } catch (e) { setErr(String(e?.message ?? e)) }
+        finally { setBusy(false) }
+      }
+
+      if (!cfg) return h('div', { className: 'dfish-douyin' }, h('style', null, css), h('p', { className: 'hint' }, err ? '设置读取失败：' + err : '正在读取刷抖音设置…'))
+
+      return h('div', { className: 'dfish-douyin' },
+        h('style', null, css),
+        h('p', { className: 'hint' }, '这些参数只影响「 douyin_browse 」——她醒来时的一趟刷。改动存到我们自己的配置，不碰大肥鱼的数据。'),
+        msg && h('div', { className: 'msg' }, msg),
+        err && h('div', { className: 'msg err' }, err),
+        h('h3', null, '浏览节奏'),
+        h('div', { className: 'row' }, h('label', null, '每趟条数 topN'),
+          h('input', { type: 'number', min: 1, max: 20, value: cfg.topN, onChange: e => setNum('topN', Number(e.target.value)) }),
+          h('span', { className: 'hint' }, '默认 4，和刷 B 站一致')),
+        h('div', { className: 'row' }, h('label', null, '深读条数'),
+          h('input', { type: 'number', min: 1, max: 20, value: cfg.deepRead, onChange: e => setNum('deepRead', Number(e.target.value)) }),
+          h('span', { className: 'hint' }, '每条打开作品页读文案，越多越慢（默认 6）')),
+        h('div', { className: 'row' }, h('label', null, '看过去重天数'),
+          h('input', { type: 'number', min: 1, max: 60, value: cfg.seenDays, onChange: e => setNum('seenDays', Number(e.target.value)) }),
+          h('span', { className: 'hint' }, '几天内看过的不再推（默认 7）')),
+        h('div', { className: 'row' }, h('label', null, '推荐流滚动屏数'),
+          h('input', { type: 'number', min: 1, max: 10, value: cfg.maxFeedScrolls, onChange: e => setNum('maxFeedScrolls', Number(e.target.value)) }),
+          h('span', { className: 'hint' }, '越多候选越多，但越慢')),
+        h('div', { className: 'row' }, h('label', null, '补分享的会话数'),
+          h('input', { type: 'number', min: 0, max: 10, value: cfg.maxShareChats, onChange: e => setNum('maxShareChats', Number(e.target.value)) }),
+          h('span', { className: 'hint' }, '推荐流不够时，从许可会话分享里补')),
+        h('h3', null, '来源与过滤'),
+        h('p', { className: 'hint' }, '来源固定：推荐流 → 私信分享 → 搜索（搜索只在她主动指定话题时使用，不内置关键词）。'),
+        h('div', { className: 'row' }, h('label', null, '关键词黑名单'),
+          h('input', { type: 'text', value: avoidText, onChange: e => setAvoidText(e.target.value) })),
+        h('p', { className: 'hint' }, '逗号或中文逗号分隔；命中标题或作者的跳过。'),
+        h('div', { style: { marginTop: '16px' } },
+          h('button', { onClick: save, disabled: busy }, busy ? '保存中…' : '保存设置'),
+        ),
+        h('h3', null, '私信许可（允许回复的人 / 群）'),
+        h('p', { className: 'hint' }, '只勾选你允许大肥鱼回复的会话。群聊仅在被 @ 或叫到昵称时才回。未勾选的会话不会投递给她。'),
+        convoErr && h('p', { className: 'hint', style: { color: '#b91c1c' } }, '会话列表：' + convoErr),
+        h('div', { style: { maxHeight: '260px', overflowY: 'auto', border: '.5px solid var(--dsw-alias-border-l2,#e5e5e5)', borderRadius: '7px', padding: '8px' } },
+          convos.length === 0
+            ? h('p', { className: 'hint' }, convoErr ? '会话暂时读不到，稍后刷新设置页再试。' : '正在加载会话列表（约 15 秒）…')
+            : convos.map(c => h('label', { key: c.id, style: { display: 'flex', alignItems: 'center', gap: '8px', padding: '5px 2px', cursor: 'pointer', fontSize: '13px' } },
+                h('input', { type: 'checkbox', checked: allowed.includes(c.name), onChange: () => toggleAllow(c.name) }),
+                h('span', { style: { minWidth: '130px', fontWeight: '600', flexShrink: 0 } }, c.name),
+                h('span', { className: 'hint' }, c.isGroup ? '群聊' : '私聊'),
+                h('span', { title: (c.secUids || []).join('\n'), style: { flex: 1, fontSize: '10px', color: '#999', fontFamily: 'monospace', wordBreak: 'break-all', userSelect: 'text' } }, (c.secUids || []).join(' · ') || '（无 sec_uid）'),
+                h('span', { className: 'hint', style: { flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, c.preview.slice(0, 60)),
+              )),
+        ),
+        h('div', { style: { marginTop: '10px' } },
+          h('button', { onClick: saveAllow, disabled: allowBusy }, allowBusy ? '保存中…' : '保存许可名单'),
+          allowMsg && h('span', { className: 'hint' }, allowMsg),
+        ),
+        h('p', { className: 'hint' }, '一趟刷的流程：推荐流抓候选 → 过滤 → 按「值不值得停」排序 → 深读文案 → 带牌子返回给她。所有判断仍归她。'),
+      )
+    }
+
+    /**
+     * 把刷抖音做成大肥鱼设置节里的一个子标签（DOM 注入，不改 fish 源码）。
+     * fish 的 tabBar 是内部硬编码的，没有对外扩展点；这里用 MutationObserver
+     * 等 fish 的 .dfish 容器出现后，往 tabBar 插一颗「刷抖音」，点它时把我们的
+     * 设置组件挂进内容区。fish 升级不会覆盖这段代码（我们在自己的 client.js）。
+     */
+    function injectFishSubtab(ctx) {
+      let observer = null
+      let hooked = null
+      let active = false
+      const TAB_LABEL = '刷抖音'
+
+      function tryHook() {
+        // fish 设置节的根容器：.dfish（fish client.js 的 className: 'dfish'）
+        const root = document.querySelector('.dfish')
+        if (!root || root === hooked) return false
+        const tabBar = root.querySelector('[role=group].tabs') || root.querySelector('.tabs')
+        if (!tabBar) return false
+        hooked = root
+
+        // 内容区：tabBar 的父节点（fish 的 return 结构里 tabBar 和内容同层）
+        const host = tabBar.parentElement
+        if (!host) return false
+
+        // 插标签按钮（样式照抄 fish 的 .tab）
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'tab'
+        btn.textContent = TAB_LABEL
+        btn.setAttribute('data-douyin-tab', '1')
+        btn.style.cssText = 'background:transparent;border:.5px solid transparent;border-radius:7px;height:28px;padding:0 11px;font-size:12.5px;cursor:pointer;color:var(--dsw-alias-label-secondary,var(--dsw-alias-label-tertiary,#888))'
+        tabBar.appendChild(btn)
+
+        // 我们的内容容器（默认隐藏）
+        const panel = document.createElement('div')
+        panel.setAttribute('data-douyin-panel', '1')
+        panel.style.display = 'none'
+        host.appendChild(panel)
+
+        // 纯 DOM 渲染设置表单（不依赖 react-dom，零风险）
+        panel.innerHTML = '<div class="dfish-douyin" style="font-family:inherit;max-width:760px">' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;border-bottom:.5px solid var(--dsw-alias-border-l2,#e5e5e5);padding-bottom:8px;margin-bottom:12px">' +
+            '<button class="dy-tab" data-tab="browse" style="padding:6px 14px;border:.5px solid transparent;border-radius:7px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">浏览设置</button>' +
+            '<button class="dy-tab" data-tab="bridge" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">私信桥参数</button>' +
+            '<button class="dy-tab" data-tab="allow" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">私信许可</button>' +
+          '</div>' +
+          '<div id="dy-msg" style="font-size:13px;margin:8px 0"></div>' +
+          '<section id="dy-sec-browse">' +
+          '<p style="font-size:12px;color:var(--dsw-alias-label-tertiary,#888);line-height:1.6">这些参数只影响「 douyin_browse 」——她醒来时的一趟刷。每一项下面有小字说明；改完点保存，下一次刷就生效。</p>' +
+          '<div id="dy-msg" style="font-size:13px;margin:8px 0"></div>' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">每趟条数 topN<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">一趟刷最多给她看几条。和 B 站默认 4 一致；调大她读得多但更慢、更费 token。</span></label><input id="dy-topN" type="number" min="1" max="20" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">深读条数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">topN 里前几条会打开作品页读完整文案。默认 6；比 topN 小就只有前几条有文案、其余只看封面/标题。</span></label><input id="dy-deepRead" type="number" min="1" max="20" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">看过去重天数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">几天内刷到过的作品不再重复推给她。默认 7 天；设 0 或很大会让她总看到同一批。</span></label><input id="dy-seenDays" type="number" min="1" max="60" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">推荐流滚动屏数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">打开抖音后往下滚几屏攒候选。默认 3 屏约 30 条；调大候选更多但一趟更慢。</span></label><input id="dy-scrolls" type="number" min="1" max="10" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">补分享的会话数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">推荐流候选不够时，从你许可的会话里取几个朋友分享的视频来补。默认 3；0 = 不补。</span></label><input id="dy-chats" type="number" min="0" max="10" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">关键词黑名单<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">标题或作者含这些词的直接跳过，不进她的素材。用逗号或中文逗号分隔；她自己的判断不受影响。</span></label><input id="dy-avoid" type="text" style="flex:1;min-width:200px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+          '<div style="margin-top:14px"><button id="dy-save" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存设置</button></div>' +
+          '</section><section id="dy-sec-bridge" style="display:none">' +
+          '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">私信桥参数</h3>' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">防抖窗口（毫秒）<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">同一会话短时间内来的多条消息合并成一条再投给她，省 token。默认 3000（3 秒）；调 0  相当于 关合并（需填 500 以上）。</span></label><input id="dy-debounce" type="number" min="500" max="120000" step="500" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">每会话读几条<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">每次检查一个会话时，最多把最近几条消息摆给她看。默认 12；太多会让她一趟读很久。</span></label><input id="dy-maxmsg" type="number" min="1" max="50" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">素材字数上限<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">投给她的一趟私信素材最多多少字，超出截断。默认 6000；和 B 站一趟素材的长度口径接近。</span></label><input id="dy-maxchars" type="number" min="500" max="30000" step="500" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">会话读取超时<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">打开一个会话、读消息的等待上限。默认 300000（5 分钟）；网络慢可调大，但一趟也就更久。</span></label><input id="dy-readtimeout" type="number" min="30000" max="900000" step="30000" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">fish 桥接端口<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">大肥鱼本机的 /say 投递口。默认 9876；一般不用改，改了要和 fish 的 bridge.port 一致。</span></label><input id="dy-port" type="number" min="1024" max="65535" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+          '<div style="margin-top:10px"><button id="dy-save-bridge" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存桥参数</button></div>' +
+          '</section><section id="dy-sec-allow" style="display:none">' +
+          '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">私信许可（允许回复的人/群）</h3>' +
+          '<p style="font-size:12px;color:#888">只勾选允许大肥鱼回复的会话；群聊仅在被 @ 时回。</p>' +
+          '<div id="dy-convos" style="max-height:220px;overflow-y:auto;border:.5px solid #e5e5e5;border-radius:7px;padding:8px;font-size:13px">加载会话中…</div>' +
+          '<div style="margin-top:10px"><button id="dy-save-allow" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存许可名单</button></div>' +
+          '</section>' +
+          '</div>'
+
+        const $ = (id) => panel.querySelector('#' + id)
+        // 三个子页面切换
+        const tabs = [...panel.querySelectorAll('.dy-tab')]
+        function switchTab(name) {
+          for (const b of tabs) {
+            const on = b.dataset.tab === name
+            b.style.background = on ? 'var(--dsw-alias-state-business-primary,#2563eb)' : 'transparent'
+            b.style.color = on ? '#fff' : 'var(--dsw-alias-label-secondary,#555)'
+            b.style.borderColor = on ? 'transparent' : 'var(--dsw-alias-border-l2,#d9dee5)'
+          }
+          for (const sec of ['browse', 'bridge', 'allow']) {
+            const el = $('dy-sec-' + sec)
+            if (el) el.style.display = sec === name ? '' : 'none'
+          }
+        }
+        tabs.forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)))
+        const say = (msg, popup) => {
+          const box = $('dy-msg')
+          box.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:6px;background:#e8f7ee;color:#166534;border:1px solid #bbf7d0;font-size:13px;font-weight:500">' +
+            '<span style="font-size:16px">✅</span><span>' + String(msg).replace(/</g, '&lt;') + '</span></div>'
+          clearTimeout(window.__dyMsgTimer)
+          window.__dyMsgTimer = setTimeout(() => { box.innerHTML = '' }, 6000)
+        }
+        const sayErr = (msg) => {
+          const box = $('dy-msg')
+          box.innerHTML = '<div style="padding:9px 12px;border-radius:6px;background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;font-size:13px">❌ ' + String(msg).replace(/</g, '&lt;') + '</div>'
+          clearTimeout(window.__dyMsgTimer)
+          window.__dyMsgTimer = setTimeout(() => { box.innerHTML = '' }, 8000)
+        }
+        // 加载配置
+        fetch('/api/douyin-for-fish/config', { cache: 'no-store' }).then(r => r.json()).then(j => {
+          if (!j.ok) return say('配置读取失败：' + (j.error || ''))
+          const c = j.config
+          $('dy-topN').value = c.topN
+          $('dy-deepRead').value = c.deepRead
+          $('dy-seenDays').value = c.seenDays
+          $('dy-scrolls').value = c.maxFeedScrolls
+          $('dy-chats').value = c.maxShareChats
+          $('dy-avoid').value = (c.avoid || []).join('，')
+        }).catch(e => sayErr('配置读取失败：' + e.message))
+        // 加载私信桥参数
+        fetch('/api/douyin-for-fish/bridge-config', { cache: 'no-store' }).then(r => r.json()).then(j => {
+          if (!j.ok) return
+          const b = j.config
+          $('dy-debounce').value = b.debounceMs
+          $('dy-maxmsg').value = b.maxMessages
+          $('dy-maxchars').value = b.maxTextChars
+          $('dy-readtimeout').value = b.readerTimeoutMs
+          $('dy-port').value = b.fishPort
+        }).catch(() => {})
+        // 保存配置
+        $('dy-save').addEventListener('click', async () => {
+          const body = {
+            topN: Number($('dy-topN').value) || 4,
+            deepRead: Number($('dy-deepRead').value) || 6,
+            seenDays: Number($('dy-seenDays').value) || 7,
+            maxFeedScrolls: Number($('dy-scrolls').value) || 3,
+            maxShareChats: Number($('dy-chats').value) || 0,
+            avoid: $('dy-avoid').value.split(/[,，]/).map(s => s.trim()).filter(Boolean).slice(0, 20),
+            sources: ['feed', 'share', 'search'],
+          }
+          try {
+            const r = await fetch('/api/douyin-for-fish/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+            const j = await r.json()
+            j.ok ? say('✅ 刷抖音设置已保存，下一次刷就生效', true) : sayErr('保存失败：' + (j.error || ''))
+          } catch (e) { sayErr('保存失败：' + e.message) }
+        })
+        // 加载会话 + 许可
+        let allowState = []
+        fetch('/api/douyin-for-fish/allowlist', { cache: 'no-store' }).then(r => r.json()).then(j => {
+          if (!j.ok) { $('dy-convos').textContent = '会话读取失败：' + (j.error || ''); return }
+          allowState = [...(j.allowed || [])]
+          const cs = j.conversations || []
+          if (!cs.length) { $('dy-convos').textContent = j.error || '没有抓到会话'; return }
+          $('dy-convos').innerHTML = ''
+          for (const c of cs) {
+            const label = document.createElement('label')
+            label.style.cssText = 'display:flex;align-items:center;gap:8px;padding:5px 2px;cursor:pointer'
+            const cb = document.createElement('input')
+            cb.type = 'checkbox'; cb.checked = allowState.includes(c.name)
+            cb.addEventListener('change', () => { allowState = cb.checked ? [...allowState, c.name] : allowState.filter(x => x !== c.name) })
+            const name = document.createElement('span'); name.textContent = c.name; name.style.cssText = 'min-width:130px;font-weight:600;flex-shrink:0'
+            const kind = document.createElement('span'); kind.textContent = c.isGroup ? '群聊' : '私聊'; kind.style.cssText = 'font-size:12px;color:#888;flex-shrink:0'
+            const secs = Array.isArray(c.secUids) ? c.secUids : []
+            const sec = document.createElement('span')
+            sec.textContent = secs.length ? secs.join(' · ') : '（无 sec_uid）'
+            sec.title = secs.length ? secs.join('\n') : ''
+            sec.style.cssText = 'font-size:10px;color:#999;font-family:monospace;word-break:break-all;flex:1;text-align:right;user-select:text;cursor:text'
+            label.append(cb, name, kind, sec)
+            $('dy-convos').appendChild(label)
+          }
+        }).catch(e => { $('dy-convos').textContent = '会话读取失败：' + e.message })
+        // 保存桥参数
+        $('dy-save-bridge').addEventListener('click', async () => {
+          const body = {
+            debounceMs: Number($('dy-debounce').value) || 3000,
+            maxMessages: Number($('dy-maxmsg').value) || 12,
+            maxTextChars: Number($('dy-maxchars').value) || 6000,
+            readerTimeoutMs: Number($('dy-readtimeout').value) || 300000,
+            fishPort: Number($('dy-port').value) || 9876,
+          }
+          try {
+            const r = await fetch('/api/douyin-for-fish/bridge-config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+            const j = await r.json()
+            j.ok ? say('✅ 私信桥参数已保存，下一次收发私信生效', true) : sayErr('保存失败：' + (j.error || ''))
+          } catch (e) { sayErr('保存失败：' + e.message) }
+        })
+        // 保存许可
+        $('dy-save-allow').addEventListener('click', async () => {
+          try {
+            const r = await fetch('/api/douyin-for-fish/allowlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ names: allowState }) })
+            const j = await r.json()
+            j.ok ? say('✅ 许可名单已保存（' + allowState.length + ' 个），立即生效', true) : sayErr('保存失败：' + (j.error || ''))
+          } catch (e) { sayErr('保存失败：' + e.message) }
+        })
+
+        function activate(on) {
+          active = on
+          panel.style.display = on ? '' : 'none'
+          btn.style.background = on ? 'var(--dsw-alias-background-tertiary,#eee)' : 'transparent'
+          btn.style.color = on ? 'var(--dsw-alias-label-primary,#222)' : 'var(--dsw-alias-label-secondary,#888)'
+          btn.style.fontWeight = on ? '600' : '400'
+          // 隐藏 fish 原来的内容（tabBar 之后的兄弟节点里，除了我们的 panel）
+          for (const sib of host.children) {
+            if (sib === tabBar || sib === panel) continue
+            if (sib.tagName === 'STYLE' || sib.tagName === 'H2') continue
+            sib.style.display = on ? 'none' : ''
+          }
+        }
+
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation()
+          activate(!active)
+        })
+        // 监听 fish 自己的 tab 点击：点了别的就收起我们的面板
+        tabBar.addEventListener('click', (e) => {
+          if (e.target === btn) return
+          if (active) activate(false)
+        }, true)
+        return true
+      }
+
+      observer = new MutationObserver(() => { tryHook() })
+      observer.observe(document.body, { childList: true, subtree: true })
+      tryHook()
+      return () => { observer?.disconnect(); observer = null }
+    }
+
+    function apply(ctx) {
+      // 只作为大肥鱼设置节的子标签（不再注册独立设置节）
+      ctx.effect(() => injectFishSubtab(ctx), 'douyin-for-fish: fish subtab')
+    }
+
+    exports.apply = apply
+    exports.inject = []
+    exports.DouyinSection = DouyinSection
+    return module.exports
+  },
+})
