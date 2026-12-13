@@ -174,8 +174,16 @@ good('外部助手依赖安装完成');
 
 /* [4] 打包插件本体 */
 step(4, '打包插件本体');
-const pkg = JSON.parse(readFileSync(path.join(src, 'package.json'), 'utf8'));
-const version = pkg.version || '0.0.0';
+// dry-run 下第 2 步只是打印 clone、并不真的 clone，源码可能还不存在 → 用占位版本，别崩
+let version = '0.0.0';
+const srcPkg = path.join(src, 'package.json');
+if (existsSync(srcPkg)) {
+  try { version = JSON.parse(readFileSync(srcPkg, 'utf8')).version || '0.0.0'; } catch { /* 占位版本 */ }
+} else if (DRY) {
+  note('dry-run 下插件源码尚未 clone，版本暂用 0.0.0（真装 clone 后会读真实版本）');
+} else {
+  die(`找不到插件源码的 package.json: ${srcPkg}`);
+}
 const stableTgz = path.join(TOOLS_DIR, `${PLUGIN_NAME}-${version}.tgz`);
 const tmpPack = path.join(TOOLS_DIR, '.dsh-douyin-pack');
 if (DRY) {
