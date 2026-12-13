@@ -29,6 +29,13 @@ const NAME = 'douyin-for-fish'
 export const name = NAME
 export const inject = ['tools', 'webServer']
 
+// Electron 里 process.execPath 指向 DSH NEXT.exe（非 node.exe）——起子进程必须显式解析 node
+function nodeBin() {
+  const p = process.env.ProgramFiles || 'C:\\Program Files'
+  const c = p + '\\nodejs\\node.exe'
+  return existsSync(c) ? c : 'node'
+}
+
 import {
   extractShareUrl,
   resolveVideoId,
@@ -48,7 +55,8 @@ import {
 } from './lib/creator.mjs'
 import { loadLedger, saveLedger, mergeFloors, patrolMaterial } from './lib/patrol.mjs'
 import { homedir } from 'node:os'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { spawn } from 'node:child_process'
 
 // DSH 0.2.2-rc.5 要求每个工具声明 output { schema, render }，缺了注册会被拒
 // （报 "must declare output { schema, render, presentationMeta? }"）。我们的 execute
@@ -886,6 +894,59 @@ export async function apply(ctx /* , config */) {
             }
             writeFileSync(homedir() + '/.dsh/tools/douyin-creator/bridge-config.json', JSON.stringify(cfg, null, 2))
             return json(200, { ok: true, config: cfg })
+          }
+          // ---- 网络参数（cookie + UA + referer）：纯 HTTP 刷抖音的命门 ----
+          const HTTP_CONFIG = homedir() + '/.dsh/tools/douyin-creator/http-config.json'
+          const QR_STATUS = homedir() + '/.dsh/tools/douyin-creator/qr-status.json'
+          const QR_LOGIN = homedir() + '/.dsh/tools/douyin-creator/qr-login.mjs'
+          const QR_DEFAULTS = { cookie: '', userAgent: '', referer: 'https://www.douyin.com/', owner: '', nickname: '', savedAt: '' }
+          const readHttpConfig = () => {
+            try { return { ...QR_DEFAULTS, ...JSON.parse(readFileSync(HTTP_CONFIG, 'utf8')) } } catch { return { ...QR_DEFAULTS } }
+          }
+          if (u.pathname === '/api/douyin-for-fish/http-config' && req.method === 'GET') {
+            const cfg = readHttpConfig()
+            // cookie 只回长度和来源，不把完整 cookie 明文吐给前端（防泄漏；要改让用户输入整串）
+            return json(200, { ok: true, config: { ...cfg, cookieLen: String(cfg.cookie || '').length, hasCookie: Boolean(cfg.cookie) }, cookie: cfg.cookie })
+          }
+          if (u.pathname === '/api/douyin-for-fish/http-config' && req.method === 'POST') {
+            let body = ''
+            for await (const c of req) body += c
+            const p = JSON.parse(body)
+            const prev = readHttpConfig()
+            // cookie 留空 = 不改动（保留扫码/上次保存的登录态）；UA/referer 同理
+            const cfg = {
+              cookie: String(p.cookie ?? '').trim() || prev.cookie,
+              userAgent: String(p.userAgent ?? '').trim() || prev.userAgent,
+              referer: String(p.referer ?? '').trim() || prev.referer || QR_DEFAULTS.referer,
+              owner: String(p.owner ?? prev.owner ?? '').slice(0, 40),
+              nickname: String(p.nickname ?? prev.nickname ?? '').slice(0, 80),
+              savedAt: new Date().toISOString(),
+            }
+            mkdirSync(HTTP_CONFIG.substring(0, HTTP_CONFIG.lastIndexOf('/')), { recursive: true })
+            writeFileSync(HTTP_CONFIG, JSON.stringify(cfg, null, 2))
+            return json(200, { ok: true, config: { ...cfg, cookieLen: cfg.cookie.length, hasCookie: Boolean(cfg.cookie) } })
+          }
+          // 扫码登录：起有头 Edge（detached，独立于插件生命周期），前端轮询 qr-status
+          if (u.pathname === '/api/douyin-for-fish/qr-start' && req.method === 'POST') {
+            if (!existsSync(QR_LOGIN)) return json(400, { ok: false, error: '扫码助手 qr-login.mjs 未安装' })
+            try { writeFileSync(QR_STATUS, JSON.stringify({ status: 'starting', message: '正在启动 Edge…', at: new Date().toISOString() })) } catch {}
+            try {
+              const child = spawn(nodeBin(), [QR_LOGIN, 'scan'], { detached: true, stdio: 'ignore', windowsHide: false })
+              child.unref()
+              return json(200, { ok: true, pid: child.pid })
+            } catch (e) { return json(400, { ok: false, error: String(e?.message ?? e).slice(0, 200) }) }
+          }
+          if (u.pathname === '/api/douyin-for-fish/qr-status' && req.method === 'GET') {
+            let st = { status: 'idle', message: '' }
+            try { st = { ...st, ...JSON.parse(readFileSync(QR_STATUS, 'utf8')) } } catch { /* 还没开始 */ }
+            const cur = readHttpConfig()
+            return json(200, { ok: true, ...st, config: { hasCookie: Boolean(cur.cookie), cookieLen: String(cur.cookie || '').length } })
+          }
+          // 从浏览器自动读取 UA + referer（无头，无需扫码）
+          if (u.pathname === '/api/douyin-for-fish/ua-detect' && req.method === 'POST') {
+            const r = await cliRun(nodeBin(), [QR_LOGIN, 'detect'], 60000)
+            if (r?.ok === true) return json(200, r)
+            return json(400, { ok: false, error: r?.error?.message || '读取浏览器信息失败' })
           }
           return json(404, { ok: false, error: 'not found' })
         } catch (e) { return json(400, { ok: false, error: String(e?.message ?? e).slice(0, 200) }) }

@@ -212,6 +212,7 @@ window.__ModuleLoader__.load({
             '<button class="dy-tab" data-tab="browse" style="padding:6px 14px;border:.5px solid transparent;border-radius:7px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">浏览设置</button>' +
             '<button class="dy-tab" data-tab="bridge" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">私信桥参数</button>' +
             '<button class="dy-tab" data-tab="allow" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">私信许可</button>' +
+            '<button class="dy-tab" data-tab="net" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">网络参数</button>' +
           '</div>' +
           '<div id="dy-msg" style="font-size:13px;margin:8px 0"></div>' +
           '<section id="dy-sec-browse">' +
@@ -237,6 +238,18 @@ window.__ModuleLoader__.load({
           '<p style="font-size:12px;color:#888">只勾选允许大肥鱼回复的会话；群聊仅在被 @ 时回。</p>' +
           '<div id="dy-convos" style="max-height:220px;overflow-y:auto;border:.5px solid #e5e5e5;border-radius:7px;padding:8px;font-size:13px">加载会话中…</div>' +
           '<div style="margin-top:10px"><button id="dy-save-allow" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存许可名单</button></div>' +
+          '</section><section id="dy-sec-net" style="display:none">' +
+          '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">网络参数（刷抖音用的身份）</h3>' +
+          '<p style="font-size:12px;color:#888;line-height:1.6">纯 HTTP 刷抖音要带 cookie（登录态）、UA（浏览器身份）、referer（来源页）。抖音风控较严，三项都对才拿得到数据。扫码一次即可自动填好；也能手动改。</p>' +
+          '<div style="display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px;border:.5px solid #e5e5e5;border-radius:7px;background:var(--dsw-alias-background-tertiary,#f7f9fc)">' +
+            '<button id="dy-qr-start" style="padding:8px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">扫码登录抓 cookie</button>' +
+            '<span id="dy-qr-status" style="font-size:12px;color:#666">尚未扫码</span>' +
+          '</div>' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:150px;font-size:13px;font-weight:600">Cookie<span style="display:block;font-size:11px;color:#999;margin-top:2px;font-weight:400">整串 cookie（name=value; ...）。扫码后自动填；手动粘贴也行。当前长度：<b id="dy-cookie-len">0</b></span></label><textarea id="dy-cookie" rows="3" style="flex:1;min-width:220px;padding:6px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace;font-size:11px;resize:vertical;background:var(--dsw-alias-background-primary,#fff);color:var(--dsw-alias-label-primary,#222)" placeholder="扫码自动填入，或粘贴从浏览器开发者工具复制的 cookie"></textarea></div>' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:150px;font-size:13px;font-weight:600">User-Agent<span style="display:block;font-size:11px;color:#999;margin-top:2px;font-weight:400">浏览器身份串。可手动填，或点「从浏览器读取」自动抓。</span></label><input id="dy-ua" type="text" style="flex:1;min-width:220px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace;font-size:11px"></div>' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:150px;font-size:13px;font-weight:600">Referer<span style="display:block;font-size:11px;color:#999;margin-top:2px;font-weight:400">来源页，默认 https://www.douyin.com/。一般不用改。</span></label><input id="dy-referer" type="text" style="flex:1;min-width:220px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace;font-size:11px"></div>' +
+          '<div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap"><button id="dy-ua-detect" class="ghost" style="padding:7px 14px;border:0;border-radius:6px;background:var(--dsw-alias-background-tertiary,#eef2f7);color:var(--dsw-alias-label-primary,#333);font-size:13px;cursor:pointer">从浏览器读取 UA</button><button id="dy-save-net" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存网络参数</button></div>' +
+          '<p style="font-size:11px;color:#aaa;line-height:1.5">扫码会打开一个 Edge 窗口，用抖音 App 扫码登录即可（最多 8 分钟）。cookie 含登录态，请妥善保管；本插件只存在本机，不会外传。</p>' +
           '</section>' +
           '</div>'
 
@@ -250,10 +263,11 @@ window.__ModuleLoader__.load({
             b.style.color = on ? '#fff' : 'var(--dsw-alias-label-secondary,#555)'
             b.style.borderColor = on ? 'transparent' : 'var(--dsw-alias-border-l2,#d9dee5)'
           }
-          for (const sec of ['browse', 'bridge', 'allow']) {
+          for (const sec of ['browse', 'bridge', 'allow', 'net']) {
             const el = $('dy-sec-' + sec)
             if (el) el.style.display = sec === name ? '' : 'none'
           }
+          if (name === 'net') loadNetConfig()
         }
         tabs.forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)))
         const say = (msg, popup) => {
@@ -353,6 +367,75 @@ window.__ModuleLoader__.load({
             const r = await fetch('/api/douyin-for-fish/allowlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ names: allowState }) })
             const j = await r.json()
             j.ok ? say('✅ 许可名单已保存（' + allowState.length + ' 个），立即生效', true) : sayErr('保存失败：' + (j.error || ''))
+          } catch (e) { sayErr('保存失败：' + e.message) }
+        })
+
+        // ---- 网络参数 ----
+        let qrTimer = null
+        function loadNetConfig() {
+          fetch('/api/douyin-for-fish/http-config', { cache: 'no-store' }).then(r => r.json()).then(j => {
+            if (!j.ok) return
+            const c = j.config || {}
+            $('dy-ua').value = c.userAgent || ''
+            $('dy-referer').value = c.referer || 'https://www.douyin.com/'
+            $('dy-cookie-len').textContent = String(c.cookieLen || 0)
+            $('dy-cookie').value = ''
+            $('dy-cookie').placeholder = c.hasCookie ? '已保存 cookie（' + (c.cookieLen || 0) + ' 字符），留空 = 不改动；填入则覆盖' : '扫码自动填入，或粘贴从浏览器复制的 cookie'
+          }).catch(() => {})
+        }
+        // 扫码状态轮询
+        function pollQr() {
+          clearInterval(qrTimer)
+          qrTimer = setInterval(() => {
+            fetch('/api/douyin-for-fish/qr-status', { cache: 'no-store' }).then(r => r.json()).then(j => {
+              if (!j.ok) return
+              const st = j.status || 'idle'
+              const msg = j.message || ''
+              $('dy-qr-status').textContent = msg || ({ starting: '启动中…', waiting: '等你扫码…', success: '成功', timeout: '超时', failed: '失败', idle: '尚未扫码' }[st] || st)
+              if (st === 'success' || st === 'timeout' || st === 'failed') {
+                clearInterval(qrTimer); qrTimer = null
+                $('dy-qr-start').disabled = false
+                if (st === 'success') {
+                  loadNetConfig()
+                  say('✅ 扫码成功，cookie / UA / referer 已自动填好', true)
+                } else sayErr('扫码' + (st === 'timeout' ? '超时' : '失败') + '：' + msg)
+              }
+            }).catch(() => {})
+          }, 2000)
+          // 10 分钟后自动停轮询，防泄漏
+          setTimeout(() => { if (qrTimer) { clearInterval(qrTimer); qrTimer = null; $('dy-qr-start').disabled = false } }, 600000)
+        }
+        $('dy-qr-start').addEventListener('click', async () => {
+          $('dy-qr-start').disabled = true
+          $('dy-qr-status').textContent = '正在打开 Edge…'
+          try {
+            const r = await fetch('/api/douyin-for-fish/qr-start', { method: 'POST' })
+            const j = await r.json()
+            if (!j.ok) { $('dy-qr-start').disabled = false; return sayErr('启动扫码失败：' + (j.error || '')) }
+            pollQr()
+          } catch (e) { $('dy-qr-start').disabled = false; sayErr('启动扫码失败：' + e.message) }
+        })
+        $('dy-ua-detect').addEventListener('click', async () => {
+          $('dy-ua-detect').disabled = true
+          try {
+            const r = await fetch('/api/douyin-for-fish/ua-detect', { method: 'POST' })
+            const j = await r.json()
+            if (j.ok && j.userAgent) { $('dy-ua').value = j.userAgent; say('✅ 已读取浏览器 UA') }
+            else sayErr('读取失败：' + (j.error || ''))
+          } catch (e) { sayErr('读取失败：' + e.message) }
+          finally { $('dy-ua-detect').disabled = false }
+        })
+        $('dy-save-net').addEventListener('click', async () => {
+          const body = {
+            cookie: $('dy-cookie').value.trim(),
+            userAgent: $('dy-ua').value.trim(),
+            referer: $('dy-referer').value.trim(),
+          }
+          try {
+            const r = await fetch('/api/douyin-for-fish/http-config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+            const j = await r.json()
+            if (j.ok) { say('✅ 网络参数已保存，下一次刷抖音生效', true); loadNetConfig() }
+            else sayErr('保存失败：' + (j.error || ''))
           } catch (e) { sayErr('保存失败：' + e.message) }
         })
 

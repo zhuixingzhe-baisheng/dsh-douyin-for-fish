@@ -8,6 +8,8 @@ node_modules/
 # 凭证与本地状态（即使误放进目录也不入库）
 creator-state.json
 *state.json
+http-config.json
+qr-status.json
 imapi-seen.json
 dm-seen.json
 imapi-names.json
