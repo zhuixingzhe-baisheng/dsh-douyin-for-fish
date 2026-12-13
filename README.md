@@ -30,7 +30,7 @@
 | 观看 | `douyin_status` | 当前播放状态 |
 | 观看 | `douyin_screenshot` | 当前画面截图 |
 | 观看 | `douyin_search` | 搜索 |
-| 观看 | `douyin_browse` | 仿 B 站「刷抖音」：推荐流优先 → 私信分享 → 搜索，topN/deepRead 可配，封面交图片模型看 |
+| 观看 | `douyin_browse` | 仿 B 站「刷抖音」：推荐流优先 → 私信分享 → 搜索，topN 可配；纯 HTTP 读取，不开浏览器，一次几秒 |
 
 公开读取接口（`iesdouyin.com`）是**非官方**的，随时可能改版或风控；失败时返回一句说明文本，不抛错、不当素材。
 
@@ -62,6 +62,8 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 
 实测：22 个 fish 会话全部挂上 16/16 个工具，扫描 1.9 秒完成，她的「工具面收窄」日志彻底停止。手动补挂端点：`POST /api/douyin-for-fish/equip`。
 
+**刷抖音（0.15.0 起纯 HTTP，不开浏览器）**：`browse.mjs` 调用 `feed-http.mjs`，走三个逆向接口——推荐流 `POST /aweme/v2/web/module/feed/`、私信分享（IM init protobuf 的 f18.2 分享卡）、搜索 `GET /aweme/v1/web/general/search/stream/`。都只需 cookie+UA+referer，`a_bogus` 签名非必需；一次返回文案/作者/点赞/评论/封面全字段，无需再逐条开视频页深读，一趟几秒。原 playwright 无头浏览器版已废弃。
+
 **看视频**：`feed-video.mjs` 从会话点开分享卡 → 抽 9 帧 → ffmpeg 拼 3×3 → base64 塞进 `/say` 的 `image` 字段。必须走「从会话点开卡片」这条路；直接开 `/video/{id}` 会撞登录墙或全黑。
 
 ## 外部依赖（仓库外，需自行准备）
@@ -72,6 +74,7 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 | --- | --- |
 | `imapi-poll.mjs` | 纯 HTTP 读私信 + 投递 fish + 发回（主链路） |
 | `imapi-conversations.mjs` | 纯 HTTP 抓会话列表（设置页许可勾选的数据源） |
+| `browse.mjs` + `feed-http.mjs` | 纯 HTTP 刷抖音（推荐流/私信分享/搜索三来源，不开浏览器） |
 | `dm.mjs` | 早期浏览器版轮询（已被 imapi 版取代，保留备用） |
 | `feed-video.mjs` | 视频抽帧拼九宫格喂鱼 |
 | `pb-decode.mjs` / `pb-editor.mjs` | protobuf 线格式解码 / 请求改写 |

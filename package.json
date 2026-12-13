@@ -1,6 +1,6 @@
 {
   "name": "douyin-for-fish",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "给大肥鱼（dsh-fish）的抖音窗口：解析分享链接、读视频信息与热门评论，返回符合素材契约的 JSON。零依赖，不碰 fish 的数据。",
   "type": "module",
   "main": "index.js",
