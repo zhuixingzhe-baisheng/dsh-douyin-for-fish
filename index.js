@@ -929,11 +929,15 @@ export async function apply(ctx /* , config */) {
           // 扫码登录：起有头 Edge（detached，独立于插件生命周期），前端轮询 qr-status
           if (u.pathname === '/api/douyin-for-fish/qr-start' && req.method === 'POST') {
             if (!existsSync(QR_LOGIN)) return json(400, { ok: false, error: '扫码助手 qr-login.mjs 未安装' })
-            try { writeFileSync(QR_STATUS, JSON.stringify({ status: 'starting', message: '正在启动 Edge…', at: new Date().toISOString() })) } catch {}
+            let body = ''
+            for await (const c of req) body += c
+            let fresh = false
+            try { fresh = JSON.parse(body || '{}').fresh === true } catch {}
+            try { writeFileSync(QR_STATUS, JSON.stringify({ status: 'starting', message: fresh ? '已备份旧登录态，正在打开干净的 Edge…' : '正在启动 Edge…', at: new Date().toISOString() })) } catch {}
             try {
-              const child = spawn(nodeBin(), [QR_LOGIN, 'scan'], { detached: true, stdio: 'ignore', windowsHide: false })
+              const child = spawn(nodeBin(), [QR_LOGIN, fresh ? 'scan-fresh' : 'scan'], { detached: true, stdio: 'ignore', windowsHide: false })
               child.unref()
-              return json(200, { ok: true, pid: child.pid })
+              return json(200, { ok: true, pid: child.pid, fresh })
             } catch (e) { return json(400, { ok: false, error: String(e?.message ?? e).slice(0, 200) }) }
           }
           if (u.pathname === '/api/douyin-for-fish/qr-status' && req.method === 'GET') {

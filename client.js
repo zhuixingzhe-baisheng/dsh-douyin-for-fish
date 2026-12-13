@@ -242,14 +242,15 @@ window.__ModuleLoader__.load({
           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">网络参数（刷抖音用的身份）</h3>' +
           '<p style="font-size:12px;color:#888;line-height:1.6">纯 HTTP 刷抖音要带 cookie（登录态）、UA（浏览器身份）、referer（来源页）。抖音风控较严，三项都对才拿得到数据。扫码一次即可自动填好；也能手动改。</p>' +
           '<div style="display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px;border:.5px solid #e5e5e5;border-radius:7px;background:var(--dsw-alias-background-tertiary,#f7f9fc)">' +
-            '<button id="dy-qr-start" style="padding:8px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">扫码登录抓 cookie</button>' +
+            '<button id="dy-qr-start" style="padding:8px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">刷新登录态（复用已登录）</button>' +
+            '<button id="dy-qr-fresh" style="padding:8px 16px;border:1px solid var(--dsw-alias-state-business-primary,#2563eb);border-radius:6px;background:transparent;color:var(--dsw-alias-state-business-primary,#2563eb);font-size:13px;cursor:pointer">重新扫码（换账号）</button>' +
             '<span id="dy-qr-status" style="font-size:12px;color:#666">尚未扫码</span>' +
           '</div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:150px;font-size:13px;font-weight:600">Cookie<span style="display:block;font-size:11px;color:#999;margin-top:2px;font-weight:400">整串 cookie（name=value; ...）。扫码后自动填；手动粘贴也行。当前长度：<b id="dy-cookie-len">0</b></span></label><textarea id="dy-cookie" rows="3" style="flex:1;min-width:220px;padding:6px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace;font-size:11px;resize:vertical;background:var(--dsw-alias-background-primary,#fff);color:var(--dsw-alias-label-primary,#222)" placeholder="扫码自动填入，或粘贴从浏览器开发者工具复制的 cookie"></textarea></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:150px;font-size:13px;font-weight:600">User-Agent<span style="display:block;font-size:11px;color:#999;margin-top:2px;font-weight:400">浏览器身份串。可手动填，或点「从浏览器读取」自动抓。</span></label><input id="dy-ua" type="text" style="flex:1;min-width:220px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace;font-size:11px"></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:150px;font-size:13px;font-weight:600">Referer<span style="display:block;font-size:11px;color:#999;margin-top:2px;font-weight:400">来源页，默认 https://www.douyin.com/。一般不用改。</span></label><input id="dy-referer" type="text" style="flex:1;min-width:220px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace;font-size:11px"></div>' +
           '<div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap"><button id="dy-ua-detect" class="ghost" style="padding:7px 14px;border:0;border-radius:6px;background:var(--dsw-alias-background-tertiary,#eef2f7);color:var(--dsw-alias-label-primary,#333);font-size:13px;cursor:pointer">从浏览器读取 UA</button><button id="dy-save-net" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存网络参数</button></div>' +
-          '<p style="font-size:11px;color:#aaa;line-height:1.5">扫码会打开一个 Edge 窗口，用抖音 App 扫码登录即可（最多 8 分钟）。cookie 含登录态，请妥善保管；本插件只存在本机，不会外传。</p>' +
+          '<p style="font-size:11px;color:#aaa;line-height:1.5">「刷新登录态」会复用已经登录的会话，通常一打开就秒存（不会真让你扫码）。要换账号或重新登录，点「重新扫码（换账号）」——它会先备份旧登录态，再开一个干净的 Edge 窗口让你用抖音 App 真扫码（最多 8 分钟）。cookie 含登录态，请妥善保管；本插件只存在本机，不会外传。</p>' +
           '</section>' +
           '</div>'
 
@@ -395,26 +396,39 @@ window.__ModuleLoader__.load({
               if (st === 'success' || st === 'timeout' || st === 'failed') {
                 clearInterval(qrTimer); qrTimer = null
                 $('dy-qr-start').disabled = false
+                if ($('dy-qr-fresh')) $('dy-qr-fresh').disabled = false
                 if (st === 'success') {
                   loadNetConfig()
-                  say('✅ 扫码成功，cookie / UA / referer 已自动填好', true)
+                  say('✅ 登录成功，cookie / UA / referer 已自动填好' + (j.backup ? '（旧登录态已备份）' : ''), true)
                 } else sayErr('扫码' + (st === 'timeout' ? '超时' : '失败') + '：' + msg)
               }
             }).catch(() => {})
           }, 2000)
           // 10 分钟后自动停轮询，防泄漏
-          setTimeout(() => { if (qrTimer) { clearInterval(qrTimer); qrTimer = null; $('dy-qr-start').disabled = false } }, 600000)
+          setTimeout(() => { if (qrTimer) { clearInterval(qrTimer); qrTimer = null; $('dy-qr-start').disabled = false; if ($('dy-qr-fresh')) $('dy-qr-fresh').disabled = false } }, 600000)
         }
-        $('dy-qr-start').addEventListener('click', async () => {
-          $('dy-qr-start').disabled = true
-          $('dy-qr-status').textContent = '正在打开 Edge…'
-          try {
-            const r = await fetch('/api/douyin-for-fish/qr-start', { method: 'POST' })
-            const j = await r.json()
-            if (!j.ok) { $('dy-qr-start').disabled = false; return sayErr('启动扫码失败：' + (j.error || '')) }
-            pollQr()
-          } catch (e) { $('dy-qr-start').disabled = false; sayErr('启动扫码失败：' + e.message) }
-        })
+        function startQr(fresh) {
+          const btn = fresh ? $('dy-qr-fresh') : $('dy-qr-start')
+          btn.disabled = true
+          if ($('dy-qr-start')) $('dy-qr-start').disabled = true
+          if ($('dy-qr-fresh')) $('dy-qr-fresh').disabled = true
+          $('dy-qr-status').textContent = fresh ? '已备份旧登录态，正在打开干净的 Edge…' : '正在打开 Edge…'
+          fetch('/api/douyin-for-fish/qr-start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fresh: !!fresh }) })
+            .then(r => r.json()).then(j => {
+              if (!j.ok) {
+                if ($('dy-qr-start')) $('dy-qr-start').disabled = false
+                if ($('dy-qr-fresh')) $('dy-qr-fresh').disabled = false
+                return sayErr('启动扫码失败：' + (j.error || ''))
+              }
+              pollQr()
+            }).catch(e => {
+              if ($('dy-qr-start')) $('dy-qr-start').disabled = false
+              if ($('dy-qr-fresh')) $('dy-qr-fresh').disabled = false
+              sayErr('启动扫码失败：' + e.message)
+            })
+        }
+        $('dy-qr-start').addEventListener('click', () => startQr(false))
+        if ($('dy-qr-fresh')) $('dy-qr-fresh').addEventListener('click', () => startQr(true))
         $('dy-ua-detect').addEventListener('click', async () => {
           $('dy-ua-detect').disabled = true
           try {

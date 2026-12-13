@@ -64,7 +64,11 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 
 **刷抖音（0.15.0 起纯 HTTP，不开浏览器）**：`browse.mjs` 调用 `feed-http.mjs`，走三个逆向接口——推荐流 `POST /aweme/v2/web/module/feed/`、私信分享（IM init protobuf 的 f18.2 分享卡）、搜索 `GET /aweme/v1/web/general/search/stream/`。都只需 cookie+UA+referer，`a_bogus` 签名非必需；一次返回文案/作者/点赞/评论/封面全字段，无需再逐条开视频页深读，一趟几秒。原 playwright 无头浏览器版已废弃。
 
-**网络参数（0.16.0 起，设置页可配）**：纯 HTTP 的三个接口都吃 `cookie + userAgent + referer`，抖音风控较严、三项要对。设置 → 大肥鱼·刷抖音 → **网络参数** 子页：点「扫码登录抓 cookie」会开一个 Edge 窗口，用抖音 App 扫码登录后自动落盘三项（cookie 含 HttpOnly，只能靠浏览器抓，纯 HTTP 拿不到）；也可手动粘贴 cookie / 填 UA / referer，或点「从浏览器读取 UA」自动抓。三项存在 `~/.dsh/tools/douyin-creator/http-config.json`，`feed-http.mjs` 优先读它，缺失项回退旧的 `creator-state.json`。抖音无头访问 www 页会被验证码中间页拦，所以扫码必须走有头窗口。
+**网络参数（0.16.0 起，设置页可配）**：纯 HTTP 的三个接口都吃 `cookie + userAgent + referer`，抖音风控较严、三项要对。设置 → 大肥鱼·刷抖音 → **网络参数** 子页有两个按钮：
+- **刷新登录态（复用已登录）**：复用已保存的登录会话开 Edge，通常一打开就秒存（不会真让你扫码）——适合「cookie 快到期、同步一下」。
+- **重新扫码（换账号）**：会先把旧登录态备份成 `creator-state.json.bak-<时间戳>`，再开一个**干净的 Edge**（不注入旧 cookie），用抖音 App 真扫码换账号——适合换号或登录失效。
+
+两者都会自动落盘三项（cookie 含 HttpOnly，只能靠浏览器抓，纯 HTTP 拿不到）；也可手动粘贴 cookie / 填 UA / referer，或点「从浏览器读取 UA」自动抓。referer 统一固定为推荐流接口认的 `https://www.douyin.com/`。三项存在 `~/.dsh/tools/douyin-creator/http-config.json`，`feed-http.mjs` 优先读它，缺失项回退旧的 `creator-state.json`。抖音无头访问 www 页会被验证码中间页拦，所以扫码必须走有头窗口。
 
 **看视频**：`feed-video.mjs` 从会话点开分享卡 → 抽 9 帧 → ffmpeg 拼 3×3 → base64 塞进 `/say` 的 `image` 字段。必须走「从会话点开卡片」这条路；直接开 `/video/{id}` 会撞登录墙或全黑。
 
