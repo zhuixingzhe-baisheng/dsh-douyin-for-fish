@@ -43,6 +43,7 @@
 2. **后台私信自动回复**：插件内定时器每 5 分钟跑一次纯 HTTP 轮询（走抖音 IM 的 protobuf 接口，无需浏览器），读到对方新消息 → 通过 fish 的 `/say` 投递 → 取回她说出口的那句话 → 纯 HTTP 发回。**绕开 fish 工具面限制**（见下文）。
 3. **看图**：把视频抽 9 帧拼成九宫格，base64 喂给 fish 的 `/say`，她用 `read_image` 直接看画面。
 4. **DSH 原生设置页**：在大肥鱼设置页里以子标签形式提供「浏览设置 / 私信桥参数 / 私信许可」三个子页面，许可名单可勾选、昵称旁显示 sec_uid 便于核对身份。
+5. **后台自主刷抖音（桥接版）**：定时器跑 `browse.mjs --machine` 拿候选，写成 fish 原生 `browsed:` / `browse:` 事件塞进事件流，复用她自带的「翻一翻 / 便条 / 配额 / 时段」调度——**不碰 fish 源码、不改 B 站专用调度器**。详见下文「自主刷抖音（桥接版）」。
 
 ## 工具清单（16 个）
 
@@ -103,7 +104,17 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 
 两者都会自动落盘三项（cookie 含 HttpOnly，只能靠浏览器抓，纯 HTTP 拿不到）；也可手动粘贴 cookie / 填 UA / referer，或点「从浏览器读取 UA」自动抓。referer 统一固定为推荐流接口认的 `https://www.douyin.com/`。三项存在 `~/.dsh/tools/douyin-creator/http-config.json`，`feed-http.mjs` 优先读它，缺失项回退旧的 `creator-state.json`。抖音无头访问 www 页会被验证码中间页拦，所以扫码必须走有头窗口。
 
-**看视频**：`feed-video.mjs` 从会话点开分享卡 → 抽 9 帧 → ffmpeg 拼 3×3 → base64 塞进 `/say` 的 `image` 字段。必须走「从会话点开卡片」这条路；直接开 `/video/{id}` 会撞登录墙或全黑。
+**看视频**：`feed-video.mjs` 从会话点开分享卡 → 抽 9 帧 → ffmpeg 拼 3×3 → base64 塞进 `/say` 的 `image` 字段。必须走「从会话点开卡片」这条路；直接开 `/video/{id}` 会撞登录墙或全黑。私信里的分享卡另有纯 HTTP 抽帧路径（`imapi-poll.mjs`：按作品号走 detail 接口拿直链，uifid 空值过 Argus 网关，ffmpeg 直读 URL 抽九宫格，视频零落盘、临时拼图读后即删）。
+
+### 自主刷抖音（桥接版）
+
+让鱼**自己醒来就去刷**，不用改 dsh-fish 的源码（它的调度器是 B 站专用的，一升级就作废）。做法是把抖音候选写成 fish 原生的 browse 事件塞进事件流，复用她自带的「翻一翻 / 便条 / 配额 / 时段」机制：
+
+- `browse.mjs --machine` 输出结构化 picks（`bvid` 位置放抖音作品号、标题末尾带「用douyin_open看<作品号>」提示）。
+- `fish-browse-bridge.mjs` 用 `fs.appendFileSync` 以 a+ 追加合法 JSON 行到 `~/.dsh-fish/events.jsonl`（`browsed:<作品号>` 去重 + `browse:<日期> [...]` 记账），闸门照抄 fish 的 `quietBrowse`（`bili.enabled` / `browse.enabled` / `perDay` / `window` / 今日已刷数），`--dry-run` 只读、`--force` 忽略闸门；`FISH_HOME` 可用环境变量覆盖。
+- 插件内定时器（`browse-bridge-config.json`：`timerEnabled` / `intervalMs=600000` / `startDelayMs=120000`）每 10 分钟跑一次桥接。首轮延迟 + `node.exe` 子进程，避开启动 60 秒窗口。
+- 效果：她下次醒来会收到一行便条「最近后台自动刷到了 N 条……《标题》作品号…（用douyin_open看…）」，想看哪条用 `douyin_open` 打开。配额/时段由 fish 原生按事件自动算，不用我们自己做。
+- 注意：fish 的 `browseDigestLine` 写死了「用 bili_look/bili_watch」字样，且 `videoUrl` 只认 BV 号，所以抖音号没有可点链接——这是文案层面的小瑕疵，不影响她按作品号打开。验证：`--dry-run` 后读 `events.jsonl`；真跑后看她的便条。
 
 ## 外部依赖（仓库外，需自行准备）
 
@@ -114,6 +125,7 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 | `imapi-poll.mjs` | 纯 HTTP 读私信 + 投递 fish + 发回（主链路） |
 | `imapi-conversations.mjs` | 纯 HTTP 抓会话列表（设置页许可勾选的数据源） |
 | `browse.mjs` + `feed-http.mjs` | 纯 HTTP 刷抖音（推荐流/私信分享/搜索三来源，不开浏览器） |
+| `fish-browse-bridge.mjs` | 自主刷桥接：把 browse 候选写成 fish 原生事件，复用她的便条/配额调度（不碰 fish 源码） |
 | `qr-login.mjs` | 有头 Edge 扫码抓 cookie+UA+referer（扫描时落盘 http-config.json + qr-status.json） |
 | `dm.mjs` | 早期浏览器版轮询（已被 imapi 版取代，保留备用） |
 | `feed-video.mjs` | 视频抽帧拼九宫格喂鱼 |

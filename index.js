@@ -1014,6 +1014,58 @@ export async function apply(ctx /* , config */) {
     })
   }
 
+  // ---- 自主刷抖音桥接定时器（2026-12-14 用户选 A + 桥接版）----
+  // 不碰 dsh-fish 源码：外部脚本 fish-browse-bridge.mjs 跑 browse.mjs 拿候选，
+  // 写成 fish 原生 browse:/browsed: 事件，复用她的便条队列/翻一翻/配额/时段。
+  // 桥接脚本自己实现了 fish 的闸门（browse.enabled/perDay/window/去重），
+  // 这里只按周期调起它；首轮延迟避开 60 秒启动窗口，用 node.exe 不用 process.execPath。
+  {
+    const BRIDGE_FILE = homedir() + '/.dsh/tools/douyin-creator/fish-browse-bridge.mjs'
+    const BRIDGE_CONFIG = homedir() + '/.dsh/tools/douyin-creator/browse-bridge-config.json'
+    const BRIDGE_DEFAULTS = { timerEnabled: true, intervalMs: 600000, timeoutMs: 180000, startDelayMs: 120000 }
+    const readBridgeConfig = () => {
+      try { return { ...BRIDGE_DEFAULTS, ...JSON.parse(readFileSync(BRIDGE_CONFIG, 'utf8')) } } catch { return { ...BRIDGE_DEFAULTS } }
+    }
+    const NODE_BIN_BR = (() => {
+      const p = process.env.ProgramFiles || 'C:\\Program Files'
+      const candidate = p + '\\nodejs\\node.exe'
+      return existsSync(candidate) ? candidate : 'node'
+    })()
+    let bridgeTimer = null
+    let bridgeRunning = false
+    const runBridge = async () => {
+      if (bridgeRunning) return
+      const cfg = readBridgeConfig()
+      if (!cfg.timerEnabled) return
+      if (!existsSync(BRIDGE_FILE)) return
+      bridgeRunning = true
+      try {
+        const res = await cliRun(NODE_BIN_BR, [BRIDGE_FILE], cfg.timeoutMs)
+        if (res?.error) {
+          try { ctx?.log?.(`[douyin-for-fish] 自主刷桥接失败：${res.error.message}`) } catch { /* 无日志口 */ }
+        }
+      } catch (e) {
+        try { ctx?.log?.(`[douyin-for-fish] 自主刷桥接异常：${e?.message ?? e}`) } catch { /* 无日志口 */ }
+      } finally {
+        bridgeRunning = false
+      }
+    }
+    try {
+      ctx.effect(() => {
+        const cfg = readBridgeConfig()
+        const first = setTimeout(() => {
+          runBridge()
+          bridgeTimer = setInterval(runBridge, Math.max(120000, readBridgeConfig().intervalMs))
+        }, cfg.startDelayMs)
+        return () => {
+          clearTimeout(first)
+          if (bridgeTimer) clearInterval(bridgeTimer)
+        }
+      })
+    } catch { /* 没有 effect 能力就靠返回值清理 */ }
+    disposers.push(() => { if (bridgeTimer) clearInterval(bridgeTimer) })
+  }
+
   const disposeAll = () => {
     for (const d of disposers) { try { d?.() } catch { /* 已被宿主回收就算了 */ } }
     disposers.length = 0
