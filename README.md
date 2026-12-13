@@ -4,6 +4,37 @@
 
 > **定位**：这是一个与个人本地环境深度定制的实验性项目，不是开箱即用的通用插件。插件本体零第三方依赖，但**后台轮询、私信发送、看图能力依赖仓库外的助手脚本和已登录的抖音会话**（见下文「外部依赖」）。请在理解数据流后再决定是否使用。
 
+## 快速开始
+
+插件分两层：**插件本体**（本仓库，负责把工具挂进 fish + 转发）和**外部助手**（`~/.dsh/tools/douyin-creator/`，真正干活）。本机两层都已就位时，按下面 4 步确认可用；约 5 分钟。
+
+### 第 1 步：确认插件已加载
+- DSH 设置 → 插件管理里 `douyin-for-fish` 为 enabled；
+- 或看宿主日志 `~/.dsh/logs/desktop-next.log`，没有 `douyin-for-fish ... failed to import`。
+
+### 第 2 步：确认 16 个工具挂进 fish 的工具面（重启后自动，只需一次）
+- 重启 DSH 约 30 秒后扫描自动完成，日志 `~/.dsh/tools/douyin-creator/own-layer.log` 出现 `已给 fish agent 注册 16/16 个工具`。
+- 没挂上就手动触发：`POST http://127.0.0.1:<DSH端口>/api/douyin-for-fish/equip`。
+- 验证：问大肥鱼「手上有哪些抖音工具」，她能报出「开页面、换下一条、截画面、读评论、翻自己作品」。
+
+### 第 3 步：网络参数（cookie / UA / referer）
+- 设置 → 大肥鱼·刷抖音 → **网络参数**。
+- cookie 快到期 → 「刷新登录态（复用已登录）」；换号/失效 → 「重新扫码（换账号）」（会先备份旧登录态）。
+- 三项自动写入 `~/.dsh/tools/douyin-creator/http-config.json`，缺项回退 `creator-state.json`。纯 HTTP 拿不到 HttpOnly cookie，扫码必须走有头 Edge。
+
+### 第 4 步：私信许可（决定谁的消息会被回复）
+- 设置 → 私信许可，勾选要放行的会话（昵称旁显示 sec_uid 可核对身份）。**只有名单里的人会被投递给鱼。**
+- 后台定时器每 5 分钟跑一趟 `imapi-poll.mjs`：读新消息 → 投递 fish → 发回她说出口的那句。总开关在 `~/.dsh/tools/douyin-creator/poll-config.json` 的 `timerEnabled`。
+
+### 验证清单
+- [ ] `own-layer.log` 有 `16/16 注册成功`
+- [ ] 网络参数页 cookie 长度 > 0
+- [ ] 私信许可里勾了至少一人
+- [ ] `cd ~/.dsh/tools/douyin-creator && node browse.mjs` 几秒内吐出带封面的素材
+- [ ] 给许可名单里的人发条私信，5 分钟内鱼回话
+
+> **全新环境**：先装 `douyin-open-cli` 并扫码授权、把外部助手脚本放进 `~/.dsh/tools/douyin-creator/`、装 Playwright-core + Edge + ffmpeg，再回到第 1 步。详见下方「外部依赖」。
+
 ## 它做什么
 
 1. **16 个工具**供 fish 按需调用（读素材 / 创作者通道 / 私信 / 观看）。
