@@ -1,22 +1,42 @@
 #!/usr/bin/env node
 /**
- * 一键安装 douyin-for-fish（插件本体）+ douyin-creator-helper（外部助手）
+ * ============ 给 AI 助手的安装指南（AGENTS）============
+ * 若AI被要求「安装 douyin-for-fish / 外部助手」，严格按本文件执行，
+ * 不要临时改命令或跳过验证。两个仓库各有一份本文件，运行效果一致。
  *
- * 用法:
- *   node install.mjs             # 真正安装
- *   node install.mjs --dry-run   # 只打印计划，不改任何东西（只读探测仍会真跑）
+ * 【环境检查】不满足就停：Node>=18、git、npm、pnpm、Edge、DSH profile 存在。
+ *   dsh CLI 常不在 PATH —— 本脚本会自动检测并回退直写 profile，别因找不到 dsh 就退出。
  *
- * 自动完成:
- *   1. 前置检查（Node / git / npm / Edge / DSH profile）
- *   2. 定位插件源码（当前目录或自动 clone）
- *   3. clone 外部助手到 ~/.dsh/tools/douyin-creator 并 npm install
- *   4. 打包插件本体到稳定位置 ~/.dsh/tools/douyin-for-fish-<version>.tgz
- *   5. 装进 DSH profile（有 dsh CLI 走官方命令，否则幂等直写 profile + pnpm install）
+ * 【AI 可全权执行】
+ *   node install.mjs --dry-run   # 必须先跑，读输出确认分支正确
+ *   node install.mjs             # 正式安装（幂等，可重复）
+ *   自动做：前置检查 → clone/定位插件源码 → clone 助手到 ~/.dsh/tools/douyin-creator
+ *   + npm install → npm pack 到稳定 tgz（先清 *.tgz 防递归膨胀）→ 装进 profile。
+ *   可覆盖变量：DSH_HOME / DSH_PROFILE / DSH_PROFILE_DIR / DY_PLUGIN_REPO / DY_HELPER_REPO。
+ *   从助手仓库跑 --dry-run 时「插件源码尚未 clone，版本暂用 0.0.0」属正常。
  *
- * 必须真人完成（脚本只给命令，不代劳）:
- *   - 有头 Edge 扫码抓 cookie
- *   - setup-templates.mjs 抓 protobuf 请求模板（含真发一条测试私信）
- *   - 重启 DSH
+ * 【必须真人完成，AI 不要代劳，只打印命令】
+ *   1. cd ~/.dsh/tools/douyin-creator && node qr-login.mjs scan  (换号 scan-fresh)
+ *      —— HttpOnly cookie 纯 HTTP 拿不到，须真人用抖音 APP 扫有头 Edge。
+ *   2. node setup-templates.mjs init ; node setup-templates.mjs send "<昵称>" "测试消息"
+ *      —— send 会真发私信，须经用户同意。
+ *   3. 重启 DSH NEXT —— 会杀掉当前对话，先告知用户「重启后请说继续」。
+ *   4. 设置页勾选私信许可；没挂上工具就 POST /api/douyin-for-fish/equip。
+ *
+ * 【验证】node --check 本文件；--dry-run 走完6步；插件仓库 npm test 20/20；
+ *   node browse.mjs 出带封面素材；imapi-poll.mjs --dry-run 只读；own-layer.log 有 16/16。
+ *
+ * 【硬约束，踩过的坑】
+ *   - 别用 PowerShell Get-Content/Set-Content 改含中文的 UTF-8 文件 → 用 node fs。
+ *   - Electron 插件里别用 process.execPath 起子进程 → 用 node.exe（否则抢单实例锁，60s 启动超时）。
+ *   - 打包前清空 *.tgz → 否则递归膨胀。
+ *   - git push 遇 SSL certificate (20) → schannel ↔ openssl 换后端重试。
+ *   - 重启后 Web GUI 端口每次变，fish 桥固定 9876；端口从 ~/.dsh/logs/desktop-next.log 找。
+ *   - 别用命令口吻让鱼调工具（她会拒绝），用自然语气问「手上有哪些抖音工具」。
+ *
+ * 【完成标准】扫码生成 http-config.json、模板生成、重启、16/16、browse 出素材、
+ *   许可名单至少一人、发私信 5 分钟内鱼回话。
+ * =====================================================
  */
 
 import { spawnSync } from 'node:child_process';
@@ -84,11 +104,24 @@ function must(line, opts = {}) {
 
 /* ---------------- help ---------------- */
 if (HELP) {
-  log(`douyin-for-fish 一键安装
+  log(`douyin-for-fish 一键安装 —— 给 AI 助手的执行指南
 
 用法:
-  node install.mjs            安装插件本体 + 外部助手
-  node install.mjs --dry-run  只打印计划，不改文件
+  node install.mjs            安装插件本体 + 外部助手（幂等）
+  node install.mjs --dry-run  只打印计划，不改文件 —— AI 必须先跑这个
+
+AI 执行顺序:
+  1) 环境检查: Node>=18/git/npm/pnpm/Edge/DSH profile（dsh CLI 可缺省，脚本会回退）
+  2) node install.mjs --dry-run → 读输出确认分支 → node install.mjs
+  3) 验证: node --check install.mjs; npm test(插件仓库 20/20); browse.mjs 出素材;
+     imapi-poll.mjs --dry-run 只读; own-layer.log 有 16/16
+  4) 只打印以下命令，交真人执行，不要代劳:
+       cd ~/.dsh/tools/douyin-creator
+       node qr-login.mjs scan                # 真人扫码（HttpOnly cookie）
+       node setup-templates.mjs init
+       node setup-templates.mjs send "<昵称>" "测试消息"   # 会真发私信，需同意
+     然后重启 DSH NEXT（会断当前对话，先说「重启后请说继续」），
+     设置页勾选私信许可，必要时 POST /api/douyin-for-fish/equip。
 
 可覆盖的环境变量:
   DSH_HOME        默认 ~/.dsh
@@ -97,8 +130,9 @@ if (HELP) {
   DY_PLUGIN_REPO  插件仓库地址
   DY_HELPER_REPO  外部助手仓库地址
 
-安装后仍需你本人完成: 有头 Edge 扫码、setup-templates 抓模板、重启 DSH。
-详见本仓库 README 的「一键安装」段落。`);
+硬约束: 别用 PS 改 UTF-8 中文文件; 别用 process.execPath 起子进程; 打包前清 *.tgz;
+git push 遇 SSL(20) 换 schannel/openssl 后端; 重启后 GUI 端口会变, fish 桥固定 9876。
+详见 README 顶部「给 AI 助手的安装指南」。`);
   process.exit(0);
 }
 
