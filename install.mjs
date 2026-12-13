@@ -132,7 +132,7 @@ AI 执行顺序:
 
 硬约束: 别用 PS 改 UTF-8 中文文件; 别用 process.execPath 起子进程; 打包前清 *.tgz;
 git push 遇 SSL(20) 换 schannel/openssl 后端; 重启后 GUI 端口会变, fish 桥固定 9876。
-详见 README 顶部「给 AI 助手的安装指南」。`);
+详见仓库根目录 AGENTS.md。`);
   process.exit(0);
 }
 
