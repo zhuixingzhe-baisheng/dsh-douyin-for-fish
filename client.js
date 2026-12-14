@@ -233,10 +233,17 @@ window.__ModuleLoader__.load({
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">推荐流滚动屏数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">打开抖音后往下滚几屏攒候选。默认 3 屏约 30 条；调大候选更多但一趟更慢。</span></label><input id="dy-scrolls" type="number" min="1" max="10" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">补分享的会话数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">推荐流候选不够时，从你许可的会话里取几个朋友分享的视频来补。默认 3；0 = 不补。</span></label><input id="dy-chats" type="number" min="0" max="10" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">关键词黑名单<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">标题或作者含这些词的直接跳过，不进她的素材。用逗号或中文逗号分隔；她自己的判断不受影响。</span></label><input id="dy-avoid" type="text" style="flex:1;min-width:200px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
-           '<div style="display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px;border:.5px solid #e5e5e5;border-radius:7px;background:var(--dsw-alias-background-tertiary,#f7f9fc)">' +
-             '<label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer"><input id="dy-comment-allow" type="checkbox"> 允许评论</label>' +
-             '<span style="font-size:11px;color:#999">勾上（默认）：她可以自己决定要不要评论、评论什么。取消：彻底关掉评论，她不会发任何评论——由你决定，不由她。</span>' +
+           '<div style="margin:16px 0 4px;font-size:14px;font-weight:600;border-bottom:1px solid #e5e5e5;padding-bottom:5px">发评论</div>' +
+           '<p style="font-size:12px;color:var(--dsw-alias-label-tertiary,#888);line-height:1.6;margin:4px 0 10px">她用下面登录的号发评论，别人看得见。评论内容与发不发由她自己定，这里只定规矩。</p>' +
+           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 18px">' +
+              '<div style="font-size:13px"><label style="display:flex;align-items:center;gap:7px;font-weight:600;cursor:pointer"><input id="dy-comment-allow" type="checkbox"> 允许在评论区说话</label><span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px">模型自己写评论内容，养成前期不建议开启，除非你乐意看她出去发些意义不明的话。</span></div>' +
+              '<div style="display:flex;align-items:flex-start;gap:8px"><label style="min-width:96px;font-size:13px;font-weight:600">每天评论几条<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);font-weight:400;margin-top:2px">只能评她当天刷到或看过的视频；0 为不发。建议 1–3 条，太多容易限流。</span></label><input id="dy-comment-perday" type="number" min="0" max="10" style="width:62px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+              '<div style="display:flex;align-items:flex-start;gap:8px"><label style="min-width:96px;font-size:13px;font-weight:600">每天回复几条<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);font-weight:400;margin-top:2px">回别人在她评论下的话；0 为不回。建议 1–3 条。</span></label><input id="dy-comment-replyperday" type="number" min="0" max="10" style="width:62px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+              '<div style="font-size:13px"><label style="display:flex;align-items:center;gap:7px;font-weight:600;cursor:pointer"><input id="dy-comment-replyto" type="checkbox"> 允许回复别人</label><span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px">关掉后回复照样转给她，但她回不了。</span></div>' +
+              '<div style="display:flex;align-items:flex-start;gap:8px"><label style="min-width:96px;font-size:13px;font-weight:600">查回复间隔<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);font-weight:400;margin-top:2px">隔这么久查一次她近 7 天评论下的新回复。</span></label><select id="dy-comment-scanmin" style="padding:5px 8px;border:.5px solid #ccc;border-radius:5px"><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option><option value="60">1 小时</option><option value="120">2 小时</option><option value="360">6 小时</option><option value="720">12 小时</option></select></div>' +
+              '<div style="display:flex;align-items:flex-start;gap:8px"><label style="min-width:96px;font-size:13px;font-weight:600">评论时段<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);font-weight:400;margin-top:2px">只在这个时段内能发评论和回复；跨零点也支持。</span></label><input id="dy-comment-from" type="text" style="width:68px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace" placeholder="20:00"><span style="color:#999">到</span><input id="dy-comment-to" type="text" style="width:68px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace" placeholder="23:00"></div>' +
            '</div>' +
+           '<p id="dy-comment-stats" style="font-size:12px;color:var(--dsw-alias-label-tertiary,#888);margin:10px 0 0">今天：发了 0/3 条，回了 0/4 条。</p>' +
           '<div style="margin-top:14px"><button id="dy-save" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存全部设置</button></div>' +
           '</section><section id="dy-sec-bridge" style="display:none">' +
           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">私信桥参数</h3>' +
@@ -307,7 +314,16 @@ window.__ModuleLoader__.load({
           $('dy-scrolls').value = c.maxFeedScrolls
           $('dy-chats').value = c.maxShareChats
           $('dy-avoid').value = (c.avoid || []).join('，')
-          $('dy-comment-allow').checked = (c.commentPolicy || 'allow') !== 'off'
+           const cm = c.comment || {}
+           $('dy-comment-allow').checked = cm.enabled === true
+           $('dy-comment-perday').value = cm.perDay ?? 3
+           $('dy-comment-replyperday').value = cm.replyPerDay ?? 4
+           $('dy-comment-replyto').checked = cm.replyToReplies !== false
+           $('dy-comment-scanmin').value = String(cm.scanEveryMin ?? 30)
+           const cmWin = Array.isArray(cm.window) && cm.window.length >= 2 ? cm.window : ['20:00', '23:00']
+           $('dy-comment-from').value = cmWin[0]
+           $('dy-comment-to').value = cmWin[1]
+           if (j.stats) $('dy-comment-stats').textContent = '今天：发了 ' + j.stats.used + '/' + (cm.perDay ?? 3) + ' 条，回了 ' + j.stats.replyUsed + '/' + (cm.replyPerDay ?? 4) + ' 条。'
         }).catch(e => sayErr('配置读取失败：' + e.message))
         loadGateConfig()
         // 加载私信桥参数
@@ -330,7 +346,14 @@ window.__ModuleLoader__.load({
             maxShareChats: Number($('dy-chats').value) || 0,
             avoid: $('dy-avoid').value.split(/[,，]/).map(s => s.trim()).filter(Boolean).slice(0, 20),
             sources: ['feed', 'share', 'search'],
-            commentPolicy: $('dy-comment-allow').checked ? 'allow' : 'off',
+             comment: {
+               enabled: $('dy-comment-allow').checked,
+               perDay: Number($('dy-comment-perday').value) || 0,
+               replyPerDay: Number($('dy-comment-replyperday').value) || 0,
+               replyToReplies: $('dy-comment-replyto').checked,
+               scanEveryMin: Number($('dy-comment-scanmin').value) || 30,
+               window: [$('dy-comment-from').value.trim() || '20:00', $('dy-comment-to').value.trim() || '23:00'],
+             },
           }
           const gateBody = {
             enabled: $('dy-gate-enabled').checked,
