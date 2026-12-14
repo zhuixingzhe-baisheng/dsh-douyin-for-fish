@@ -41,6 +41,7 @@ import {
   resolveVideoId,
   fetchItemInfo,
   fetchComments,
+  fetchReplies,
   buildMaterial,
   fallbackText,
 } from './lib/douyin.mjs'
@@ -138,18 +139,20 @@ const douyinResolveShare = {
   },
 }
 
-/** 工具二：读热门评论 → 评论原话素材 */
+/** 工具二：读热门评论 / 读某条评论的回复 → 评论原话素材 */
 const douyinReadComments = {
   name: 'douyin_read_comments',
   description:
     '什么时候想起它：想听听某条抖音视频下面大家在说什么、想摘几句评论原话的时候。' +
     '参数 video 是视频链接（分享口令也行）或数字 id；count 是想要几条（默认 10，最多 30）。' +
+    '可选 replyOf：填某条评论的 cid，就改读那条评论下面的二级回复。' +
     '返回《素材契约》形状的 JSON（quotes 为评论原话，带点赞数），抖音拒绝时返回一句说明文本，不会抛错。',
   parameters: {
     type: 'object',
     properties: {
       video: { type: 'string', description: '抖音视频链接、分享口令或数字 id' },
       count: { type: 'number', description: '想要的热门评论条数，默认 10，最多 30' },
+      replyOf: { type: 'string', description: '可选：某条评论的 cid，填了就改读这条评论的二级回复' },
     },
     required: ['video'],
   },
@@ -158,17 +161,22 @@ const douyinReadComments = {
     try {
       const input = String(args?.video || '').trim()
       const count = Number(args?.count) || 10
+      const replyOf = String(args?.replyOf || '').trim()
       if (!input) return '没有收到视频链接或 id——发分享口令整段也行。'
       const id = await resolveVideoId(input)
       if (!id) return fallbackText('没能从输入里解析出视频 id', '')
-      const [info, comments] = await Promise.all([fetchItemInfo(id), fetchComments(id, count)])
-      if (!comments || !comments.length) return fallbackText('评论接口没响应或这条视频还没有评论', id)
-      const key = `https://www.douyin.com/video/${id}`
-      const title = info?.desc || '抖音视频'
+      // 有 replyOf 走二级回复；否则走一级热门评论
+      const comments = replyOf
+        ? await fetchReplies(id, replyOf, count)
+        : await fetchComments(id, count)
+      if (!comments || !comments.length) {
+        return fallbackText(replyOf ? '这条评论的回复没响应或还没有回复' : '评论接口没响应或这条视频还没有评论', id)
+      }
+      const key = `https://www.douyin.com/video/${id}` + (replyOf ? `?comment_id=${replyOf}` : '')
+      const info = replyOf ? null : await fetchItemInfo(id)
+      const title = (info?.desc || '抖音视频') + (replyOf ? ' · 评论回复' : '')
       const material = buildMaterial({ key, title, info, comments })
       if (material) return material
-      const materialCommentsOnly = buildMaterial({ key, title, info: null, comments })
-      if (materialCommentsOnly) return materialCommentsOnly
       return fallbackText('数据不完整', id)
     } catch (e) {
       return `抖音评论出了岔子（${e?.message ?? e}），稍后再试。`

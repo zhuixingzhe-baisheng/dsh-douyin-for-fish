@@ -50,7 +50,7 @@
 | 分类 | 工具名 | 用途 |
 | --- | --- | --- |
 | 公开读取 | `douyin_resolve_share` | 分享口令/链接 → 视频信息（作者/点赞/评论/分享/发布时间） |
-| 公开读取 | `douyin_read_comments` | 视频 → 热门评论原话 |
+| 公开读取 | `douyin_read_comments` | 视频 → 热门评论原话；可选 `replyOf`（评论 cid）改读该评论下的二级回复 |
 | 创作者通道 | `douyin_creator_auth` | 授权状态（脱敏账号指纹 + 缺失 scope） |
 | 创作者通道 | `douyin_creator_works` | 自己的作品 / 收藏清单 |
 | 创作者通道 | `douyin_creator_text` | 某条作品的口播文稿 |
@@ -66,7 +66,11 @@
 | 观看 | `douyin_search` | 搜索 |
 | 观看 | `douyin_browse` | 仿 B 站「刷抖音」：推荐流优先 → 私信分享 → 搜索，topN 可配；纯 HTTP 读取，不开浏览器，一次几秒 |
 
-公开读取接口（`iesdouyin.com`）是**非官方**的，随时可能改版或风控；失败时返回一句说明文本，不抛错、不当素材。
+### 评论获取（0.16.1 增强，纯 HTTP）
+
+`douyin_read_comments` 走 `www.douyin.com/aweme/v1/web/comment/list/`，参数含 `a_bogus` 签名（移植自 [alphaply/DouyinComments](https://github.com/alphaply/DouyinComments) 的 `douyin.js`，随包附带 `lib/douyin-sign.cjs`，零 npm 依赖）+ 助手登录 cookie（`creator-state.json` 的 `s_v_web_id` 作 verifyFp/fp），实测稳定拿到 20 条/页，支持 `has_more/cursor` 翻页。二级回复走 `comment/list/reply/`（同样签名，用 `sign_reply`），把 `replyOf` 设为一级评论的 `cid` 即可。老的 `iesdouyin.com` 接口与分享页 `_ROUTER_DATA` 仍作兜底。
+
+公开读取接口都是**非官方**的，随时可能改版或风控；失败时返回一句说明文本，不抛错、不当素材。
 
 ## 架构与数据流
 
