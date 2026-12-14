@@ -57,7 +57,7 @@ import {
 import { loadLedger, saveLedger, mergeFloors, patrolMaterial } from './lib/patrol.mjs'
 import { homedir } from 'node:os'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { spawn } from 'node:child_process'
+import { spawn, execFile } from 'node:child_process'
 
 // DSH 0.2.2-rc.5 要求每个工具声明 output { schema, render }，缺了注册会被拒
 // （报 "must declare output { schema, render, presentationMeta? }"）。我们的 execute
@@ -180,6 +180,95 @@ const douyinReadComments = {
       return fallbackText('数据不完整', id)
     } catch (e) {
       return `抖音评论出了岔子（${e?.message ?? e}），稍后再试。`
+    }
+  },
+}
+
+/** 工具二·补：纯 HTTP 发评论（完整风控签名；默认 dry-run，显式 confirm 才真发） */
+function runPublishComment(video, text, replyId, confirm) {
+  const helper = homedir() + '/.dsh/tools/douyin-creator/publish-comment.mjs'
+  if (!existsSync(helper)) return Promise.resolve({ error: { message: '发评论助手未安装（publish-comment.mjs）' } })
+  const args = [helper, video, text]
+  if (replyId) args.push('--reply', replyId)
+  if (confirm === true) args.push('--yes')
+  // 脚本 stdout 是若干行 KEY VALUE，解析成对象供上层拼一句人话
+  return new Promise((resolve) => {
+    execFile('node', args, { timeout: 60000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
+      const out = { ok: true, raw: String(stdout || '') }
+      const kv = {}
+      for (const line of out.raw.split(/\r?\n/)) {
+        const m = line.match(/^([A-Z_]+)\s+(.*)$/)
+        if (m) kv[m[1]] = m[2]
+      }
+      out.kv = kv
+      if (err && !stdout) return resolve({ error: { message: err.message?.slice(0, 200) || '发评论助手运行失败' } })
+      if (kv.ALREADY_SENT) return resolve({ ...out, already: true })
+      if (kv.PUBLISH_OK) {
+        out.ok = true
+        try { out.comment = JSON.parse(kv.PUBLISH_OK) } catch { out.comment = { raw: kv.PUBLISH_OK } }
+      } else if (kv.DRY_RUN) {
+        out.dryRun = true
+      } else {
+        out.ok = false
+      }
+      resolve(out)
+    })
+  })
+}
+
+const douyinPublishComment = {
+  name: 'douyin_publish_comment',
+  description:
+    '什么时候想起它：想在某条抖音视频下面留一条评论、或回复某条评论的时候（例如跟作品互动、替主人传句话）。' +
+    '参数 video 是视频链接/数字 id，text 是评论正文，可选 replyOf 是评论 id（填了就是回复该评论）。' +
+    '出于安全，默认只做演练不真发：先返回请求预览；确认真要发出去，必须显式把 confirm 设为 true。' +
+    '同一条视频+同一段文字+同一回复对象只会发一次（去重台账），且一次只发一条、没有批量。' +
+    '返回一句说明：演练预览 / 发布成功（附评论 id）/ 已发过被拒。',
+  parameters: {
+    type: 'object',
+    properties: {
+      video: { type: 'string', description: '抖音视频链接、分享口令或数字 id' },
+      text: { type: 'string', description: '评论正文' },
+      replyOf: { type: 'string', description: '可选：要回复的评论 id（cid）' },
+      confirm: { type: 'boolean', description: '默认 false（只预览不发送）。确认真发时设为 true' },
+    },
+    required: ['video', 'text'],
+  },
+  output: TEXT_OUTPUT,
+  async execute(args) {
+    try {
+      const input = String(args?.video || '').trim()
+      const text = String(args?.text || '').trim()
+      const replyOf = String(args?.replyOf || '').trim()
+      const confirm = args?.confirm === true
+      if (!input || !text) return '发评论需要视频（链接或 id）和评论正文，两样都给我。'
+      if (text.length > 200) return '评论太长了（超过 200 字）， shortened 一下再发。'
+      const id = await resolveVideoId(input)
+      if (!id) return '没能从输入里解析出视频 id——把完整链接或数字作品号给我。'
+      const res = await runPublishComment(id, text, replyOf, confirm)
+      if (res?.error) return '发评论没跑起来（' + (res.error.message || '未知') + '）。'
+      const kv = res?.kv || {}
+      if (res?.already) return '这条评论已经发过了（去重台账命中），我不会重复发。'
+      if (kv.NO_AUTH) return '发评论的登录凭据还没导出——需要主人先在创作助手里导出登录态。'
+      if (kv.SIGN_FAIL) return '评论签名没算出来（' + kv.SIGN_FAIL + '），没发出去。'
+      if (kv.PUBLISH_RESULT) return '抖音没接收这条评论（' + String(kv.PUBLISH_RESULT).slice(0, 120) + '），未记台账，可稍后重试。'
+      if (kv.FETCH_FAIL) return '发送时网络出了岔子（' + kv.FETCH_FAIL + '），未记台账。'
+      if (res?.comment) {
+        const cid = res.comment.comment?.cid || ''
+        return '评论发出去了' + (cid ? '（评论 id ' + cid + '）' : '') + '。——我按你说的发了这一条。'
+      }
+      if (res?.dryRun) {
+        return [
+          '这是演练预览，没有真的发出去：',
+          '视频 ' + id + '（' + (replyOf ? '回复 ' + replyOf : '一级评论') + '）',
+          '正文：' + text,
+          '签名头已就位（dtrait/bd-ticket/a_bogus）。',
+          '确认要发，就再说一次并把 confirm 设为 true。',
+        ].join('\n')
+      }
+      return '发评论助手没给出明确结果，没记台账也没再发。'
+    } catch (e) {
+      return '发评论出了岔子（' + (e?.message ?? e) + '），稍后再试。'
     }
   },
 }
@@ -596,6 +685,7 @@ export async function apply(ctx /* , config */) {
   }
   register(douyinResolveShare)
   register(douyinReadComments)
+  register(douyinPublishComment)
   register(douyinCreatorAuth)
   register(douyinCreatorWorks)
   register(douyinCreatorText)
@@ -619,7 +709,7 @@ export async function apply(ctx /* , config */) {
   // 在 agent/created 里把工具注册到 fish agent 的 agent.ctx（own 层），直接可见、
   // restrict 收不掉；guard 按 config.tools.allow 放行（16 个都在白名单里）。
   const ALL_TOOLS = [
-    douyinResolveShare, douyinReadComments, douyinCreatorAuth, douyinCreatorWorks,
+    douyinResolveShare, douyinReadComments, douyinPublishComment, douyinCreatorAuth, douyinCreatorWorks,
     douyinCreatorText, douyinCreatorPatrol, douyinCreatorReply, douyinCreatorPublish,
     douyinChatConversation, douyinWatchSearch, douyinBrowse, douyinWatchScreenshot,
     douyinWatchObserve, douyinWatchNext, douyinWatchOpen, douyinSendDm,
