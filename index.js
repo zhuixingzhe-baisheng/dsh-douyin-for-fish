@@ -895,6 +895,36 @@ export async function apply(ctx /* , config */) {
             writeFileSync(homedir() + '/.dsh/tools/douyin-creator/bridge-config.json', JSON.stringify(cfg, null, 2))
             return json(200, { ok: true, config: cfg })
           }
+          // 自动刷闸门：读/写 gate-config.json（fish-browse-bridge.mjs 每次运行现读）
+          const GATE_FILE = homedir() + '/.dsh/tools/douyin-creator/gate-config.json'
+          const GATE_DEFAULTS = { enabled: true, perDay: 1, window: ['02:00', '23:00'], respectFish: true }
+          const readGateConfig = () => {
+            try { return { ...GATE_DEFAULTS, ...JSON.parse(readFileSync(GATE_FILE, 'utf8')) } } catch { return { ...GATE_DEFAULTS } }
+          }
+          if (u.pathname === '/api/douyin-for-fish/gate-config' && req.method === 'GET') {
+            return json(200, { ok: true, config: readGateConfig() })
+          }
+          if (u.pathname === '/api/douyin-for-fish/gate-config' && req.method === 'POST') {
+            let body = ''
+            for await (const c of req) body += c
+            const p = JSON.parse(body)
+            const num = (k, d, lo, hi) => { const v = Number(p[k]); return Number.isFinite(v) && v >= lo && v <= hi ? v : d }
+            const hhmm = (v, d) => {
+              const s = String(v ?? '').trim()
+              return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : d
+            }
+            const win = Array.isArray(p.window) && p.window.length >= 2
+              ? [hhmm(p.window[0], GATE_DEFAULTS.window[0]), hhmm(p.window[1], GATE_DEFAULTS.window[1])]
+              : [...GATE_DEFAULTS.window]
+            const cfg = {
+              enabled: p.enabled !== false,
+              perDay: num('perDay', 1, 0, 20),
+              window: win,
+              respectFish: p.respectFish !== false,
+            }
+            writeFileSync(GATE_FILE, JSON.stringify(cfg, null, 2))
+            return json(200, { ok: true, config: cfg })
+          }
           // ---- 网络参数（cookie + UA + referer）：纯 HTTP 刷抖音的命门 ----
           const HTTP_CONFIG = homedir() + '/.dsh/tools/douyin-creator/http-config.json'
           const QR_STATUS = homedir() + '/.dsh/tools/douyin-creator/qr-status.json'

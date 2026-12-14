@@ -213,6 +213,7 @@ window.__ModuleLoader__.load({
             '<button class="dy-tab" data-tab="bridge" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">私信桥参数</button>' +
             '<button class="dy-tab" data-tab="allow" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">私信许可</button>' +
             '<button class="dy-tab" data-tab="net" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">网络参数</button>' +
+            '<button class="dy-tab" data-tab="gate" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">自动刷闸门</button>' +
           '</div>' +
           '<div id="dy-msg" style="font-size:13px;margin:8px 0"></div>' +
           '<section id="dy-sec-browse">' +
@@ -251,7 +252,21 @@ window.__ModuleLoader__.load({
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:150px;font-size:13px;font-weight:600">Referer<span style="display:block;font-size:11px;color:#999;margin-top:2px;font-weight:400">来源页，默认 https://www.douyin.com/。一般不用改。</span></label><input id="dy-referer" type="text" style="flex:1;min-width:220px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace;font-size:11px"></div>' +
           '<div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap"><button id="dy-ua-detect" class="ghost" style="padding:7px 14px;border:0;border-radius:6px;background:var(--dsw-alias-background-tertiary,#eef2f7);color:var(--dsw-alias-label-primary,#333);font-size:13px;cursor:pointer">从浏览器读取 UA</button><button id="dy-save-net" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存网络参数</button></div>' +
           '<p style="font-size:11px;color:#aaa;line-height:1.5">「刷新登录态」会复用已经登录的会话，通常一打开就秒存（不会真让你扫码）。要换账号或重新登录，点「重新扫码（换账号）」——它会先备份旧登录态，再开一个干净的 Edge 窗口让你用抖音 App 真扫码（最多 8 分钟）。cookie 含登录态，请妥善保管；本插件只存在本机，不会外传。</p>' +
-          '</section>' +
+           '</section><section id="dy-sec-gate" style="display:none">' +
+           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">自动刷闸门（她自己刷抖音的开关）</h3>' +
+           '<p style="font-size:12px;color:#888;line-height:1.6">这里管的是「她醒来时自己刷一趟抖音」的节奏，跟她被私信、被叫到没关系。改动存到我们自己的 gate-config.json，下次定时器触发就生效——不碰大肥鱼的配置，也不改她的源码。</p>' +
+           '<div style="display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px;border:.5px solid #e5e5e5;border-radius:7px;background:var(--dsw-alias-background-tertiary,#f7f9fc)">' +
+             '<label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer"><input id="dy-gate-enabled" type="checkbox"> 开启自动刷</label>' +
+             '<span style="font-size:11px;color:#999">关掉后她不会自己刷，但她想刷时手动调用 douyin_browse 仍可用。</span>' +
+           '</div>' +
+           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">每天最多刷几次<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">一天里允许自动刷多少趟，按 0 点重置。默认 1；设 0 等于不刷。若同时「服从大肥鱼」，会取两边更小的值。</span></label><input id="dy-gate-perday" type="number" min="0" max="20" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">上网时段<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">只在这些时钟时段内自动刷，格式 时:分（如 09:00 到 23:30）。跨零点也支持，如 22:00 到 05:00。</span></label><input id="dy-gate-from" type="text" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace" placeholder="02:00"><span style="color:#999">至</span><input id="dy-gate-to" type="text" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace" placeholder="23:00"></div>' +
+           '<div style="display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px;border:.5px solid #e5e5e5;border-radius:7px;background:var(--dsw-alias-background-tertiary,#f7f9fc)">' +
+             '<label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer"><input id="dy-gate-respect" type="checkbox"> 同时服从大肥鱼的开关</label>' +
+             '<span style="font-size:11px;color:#999">勾上（默认）：她那边关了网、关了自动刷或次数更少时，以更严的为准。取消：只按上面这套走，不管大肥鱼怎么设。</span>' +
+           '</div>' +
+           '<div style="margin-top:12px"><button id="dy-save-gate" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存闸门</button></div>' +
+           '</section>' +
           '</div>'
 
         const $ = (id) => panel.querySelector('#' + id)
@@ -264,11 +279,12 @@ window.__ModuleLoader__.load({
             b.style.color = on ? '#fff' : 'var(--dsw-alias-label-secondary,#555)'
             b.style.borderColor = on ? 'transparent' : 'var(--dsw-alias-border-l2,#d9dee5)'
           }
-          for (const sec of ['browse', 'bridge', 'allow', 'net']) {
+          for (const sec of ['browse', 'bridge', 'allow', 'net', 'gate']) {
             const el = $('dy-sec-' + sec)
             if (el) el.style.display = sec === name ? '' : 'none'
           }
           if (name === 'net') loadNetConfig()
+          if (name === 'gate') loadGateConfig()
         }
         tabs.forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)))
         const say = (msg, popup) => {
@@ -449,6 +465,34 @@ window.__ModuleLoader__.load({
             const r = await fetch('/api/douyin-for-fish/http-config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
             const j = await r.json()
             if (j.ok) { say('✅ 网络参数已保存，下一次刷抖音生效', true); loadNetConfig() }
+            else sayErr('保存失败：' + (j.error || ''))
+          } catch (e) { sayErr('保存失败：' + e.message) }
+        })
+
+        // ---- 自动刷闸门 ----
+        function loadGateConfig() {
+          fetch('/api/douyin-for-fish/gate-config', { cache: 'no-store' }).then(r => r.json()).then(j => {
+            if (!j.ok) return
+            const g = j.config || {}
+            $('dy-gate-enabled').checked = g.enabled !== false
+            $('dy-gate-perday').value = g.perDay ?? 1
+            const win = Array.isArray(g.window) && g.window.length >= 2 ? g.window : ['02:00', '23:00']
+            $('dy-gate-from').value = win[0]
+            $('dy-gate-to').value = win[1]
+            $('dy-gate-respect').checked = g.respectFish !== false
+          }).catch(() => {})
+        }
+        $('dy-save-gate').addEventListener('click', async () => {
+          const body = {
+            enabled: $('dy-gate-enabled').checked,
+            perDay: Number($('dy-gate-perday').value) || 0,
+            window: [$('dy-gate-from').value.trim() || '02:00', $('dy-gate-to').value.trim() || '23:00'],
+            respectFish: $('dy-gate-respect').checked,
+          }
+          try {
+            const r = await fetch('/api/douyin-for-fish/gate-config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+            const j = await r.json()
+            if (j.ok) { say('✅ 自动刷闸门已保存，下一次触发就生效', true); loadGateConfig() }
             else sayErr('保存失败：' + (j.error || ''))
           } catch (e) { sayErr('保存失败：' + e.message) }
         })
