@@ -213,12 +213,10 @@ window.__ModuleLoader__.load({
             '<button class="dy-tab" data-tab="bridge" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">私信桥参数</button>' +
             '<button class="dy-tab" data-tab="allow" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">私信许可</button>' +
             '<button class="dy-tab" data-tab="net" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">网络参数</button>' +
-            '<button class="dy-tab" data-tab="gate" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">自动刷闸门</button>' +
           '</div>' +
           '<div id="dy-msg" style="font-size:13px;margin:8px 0"></div>' +
           '<section id="dy-sec-browse">' +
-          '<p style="font-size:12px;color:var(--dsw-alias-label-tertiary,#888);line-height:1.6">这些参数只影响「 douyin_browse 」——她醒来时的一趟刷。每一项下面有小字说明；改完点保存，下一次刷就生效。</p>' +
-          '<div id="dy-msg" style="font-size:13px;margin:8px 0"></div>' +
+          '<p style="font-size:12px;color:var(--dsw-alias-label-tertiary,#888);line-height:1.6">上半部分管一趟刷看到什么（只影响 douyin_browse），下半部分的闸门管她多久自己刷一趟。各有各的保存按钮，改完下一次触发就生效。</p>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">每趟条数 topN<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">一趟刷最多给她看几条。和 B 站默认 4 一致；调大她读得多但更慢、更费 token。</span></label><input id="dy-topN" type="number" min="1" max="20" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">深读条数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">topN 里前几条会打开作品页读完整文案。默认 6；比 topN 小就只有前几条有文案、其余只看封面/标题。</span></label><input id="dy-deepRead" type="number" min="1" max="20" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">看过去重天数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">几天内刷到过的作品不再重复推给她。默认 7 天；设 0 或很大会让她总看到同一批。</span></label><input id="dy-seenDays" type="number" min="1" max="60" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
@@ -226,6 +224,21 @@ window.__ModuleLoader__.load({
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">补分享的会话数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">推荐流候选不够时，从你许可的会话里取几个朋友分享的视频来补。默认 3；0 = 不补。</span></label><input id="dy-chats" type="number" min="0" max="10" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">关键词黑名单<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">标题或作者含这些词的直接跳过，不进她的素材。用逗号或中文逗号分隔；她自己的判断不受影响。</span></label><input id="dy-avoid" type="text" style="flex:1;min-width:200px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
           '<div style="margin-top:14px"><button id="dy-save" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存设置</button></div>' +
+          '<div style="margin-top:18px;border-top:1px solid var(--dsw-alias-border-l2,#e5e5e5);padding-top:4px">' +
+           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">自动刷闸门（她自己刷抖音的开关）</h3>' +
+           '<p style="font-size:12px;color:#888;line-height:1.6">这里管的是「她醒来时自己刷一趟抖音」的节奏，跟她被私信、被叫到没关系。改动存到我们自己的 gate-config.json，下次定时器触发就生效——不碰大肥鱼的配置，也不改她的源码。</p>' +
+           '<div style="display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px;border:.5px solid #e5e5e5;border-radius:7px;background:var(--dsw-alias-background-tertiary,#f7f9fc)">' +
+             '<label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer"><input id="dy-gate-enabled" type="checkbox"> 开启自动刷</label>' +
+             '<span style="font-size:11px;color:#999">关掉后她不会自己刷，但她想刷时手动调用 douyin_browse 仍可用。</span>' +
+           '</div>' +
+           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">每天最多刷几次<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">一天里允许自动刷多少趟，按 0 点重置。默认 1；设 0 等于不刷。若同时「服从大肥鱼」，会取两边更小的值。</span></label><input id="dy-gate-perday" type="number" min="0" max="20" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">上网时段<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">只在这些时钟时段内自动刷，格式 时:分（如 09:00 到 23:30）。跨零点也支持，如 22:00 到 05:00。</span></label><input id="dy-gate-from" type="text" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace" placeholder="02:00"><span style="color:#999">至</span><input id="dy-gate-to" type="text" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace" placeholder="23:00"></div>' +
+           '<div style="display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px;border:.5px solid #e5e5e5;border-radius:7px;background:var(--dsw-alias-background-tertiary,#f7f9fc)">' +
+             '<label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer"><input id="dy-gate-respect" type="checkbox"> 同时服从大肥鱼的开关</label>' +
+             '<span style="font-size:11px;color:#999">勾上（默认）：她那边关了网、关了自动刷或次数更少时，以更严的为准。取消：只按上面这套走，不管大肥鱼怎么设。</span>' +
+           '</div>' +
+           '<div style="margin-top:12px"><button id="dy-save-gate" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存闸门</button></div>' +
+          '</div>' +
           '</section><section id="dy-sec-bridge" style="display:none">' +
           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">私信桥参数</h3>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">防抖窗口（毫秒）<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">同一会话短时间内来的多条消息合并成一条再投给她，省 token。默认 3000（3 秒）；调 0  相当于 关合并（需填 500 以上）。</span></label><input id="dy-debounce" type="number" min="500" max="120000" step="500" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
@@ -252,20 +265,6 @@ window.__ModuleLoader__.load({
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:150px;font-size:13px;font-weight:600">Referer<span style="display:block;font-size:11px;color:#999;margin-top:2px;font-weight:400">来源页，默认 https://www.douyin.com/。一般不用改。</span></label><input id="dy-referer" type="text" style="flex:1;min-width:220px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace;font-size:11px"></div>' +
           '<div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap"><button id="dy-ua-detect" class="ghost" style="padding:7px 14px;border:0;border-radius:6px;background:var(--dsw-alias-background-tertiary,#eef2f7);color:var(--dsw-alias-label-primary,#333);font-size:13px;cursor:pointer">从浏览器读取 UA</button><button id="dy-save-net" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存网络参数</button></div>' +
           '<p style="font-size:11px;color:#aaa;line-height:1.5">「刷新登录态」会复用已经登录的会话，通常一打开就秒存（不会真让你扫码）。要换账号或重新登录，点「重新扫码（换账号）」——它会先备份旧登录态，再开一个干净的 Edge 窗口让你用抖音 App 真扫码（最多 8 分钟）。cookie 含登录态，请妥善保管；本插件只存在本机，不会外传。</p>' +
-           '</section><section id="dy-sec-gate" style="display:none">' +
-           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">自动刷闸门（她自己刷抖音的开关）</h3>' +
-           '<p style="font-size:12px;color:#888;line-height:1.6">这里管的是「她醒来时自己刷一趟抖音」的节奏，跟她被私信、被叫到没关系。改动存到我们自己的 gate-config.json，下次定时器触发就生效——不碰大肥鱼的配置，也不改她的源码。</p>' +
-           '<div style="display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px;border:.5px solid #e5e5e5;border-radius:7px;background:var(--dsw-alias-background-tertiary,#f7f9fc)">' +
-             '<label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer"><input id="dy-gate-enabled" type="checkbox"> 开启自动刷</label>' +
-             '<span style="font-size:11px;color:#999">关掉后她不会自己刷，但她想刷时手动调用 douyin_browse 仍可用。</span>' +
-           '</div>' +
-           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">每天最多刷几次<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">一天里允许自动刷多少趟，按 0 点重置。默认 1；设 0 等于不刷。若同时「服从大肥鱼」，会取两边更小的值。</span></label><input id="dy-gate-perday" type="number" min="0" max="20" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
-           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">上网时段<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">只在这些时钟时段内自动刷，格式 时:分（如 09:00 到 23:30）。跨零点也支持，如 22:00 到 05:00。</span></label><input id="dy-gate-from" type="text" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace" placeholder="02:00"><span style="color:#999">至</span><input id="dy-gate-to" type="text" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace" placeholder="23:00"></div>' +
-           '<div style="display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px;border:.5px solid #e5e5e5;border-radius:7px;background:var(--dsw-alias-background-tertiary,#f7f9fc)">' +
-             '<label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer"><input id="dy-gate-respect" type="checkbox"> 同时服从大肥鱼的开关</label>' +
-             '<span style="font-size:11px;color:#999">勾上（默认）：她那边关了网、关了自动刷或次数更少时，以更严的为准。取消：只按上面这套走，不管大肥鱼怎么设。</span>' +
-           '</div>' +
-           '<div style="margin-top:12px"><button id="dy-save-gate" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存闸门</button></div>' +
            '</section>' +
           '</div>'
 
@@ -279,12 +278,11 @@ window.__ModuleLoader__.load({
             b.style.color = on ? '#fff' : 'var(--dsw-alias-label-secondary,#555)'
             b.style.borderColor = on ? 'transparent' : 'var(--dsw-alias-border-l2,#d9dee5)'
           }
-          for (const sec of ['browse', 'bridge', 'allow', 'net', 'gate']) {
+          for (const sec of ['browse', 'bridge', 'allow', 'net']) {
             const el = $('dy-sec-' + sec)
             if (el) el.style.display = sec === name ? '' : 'none'
           }
           if (name === 'net') loadNetConfig()
-          if (name === 'gate') loadGateConfig()
         }
         tabs.forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)))
         const say = (msg, popup) => {
@@ -311,6 +309,7 @@ window.__ModuleLoader__.load({
           $('dy-chats').value = c.maxShareChats
           $('dy-avoid').value = (c.avoid || []).join('，')
         }).catch(e => sayErr('配置读取失败：' + e.message))
+        loadGateConfig()
         // 加载私信桥参数
         fetch('/api/douyin-for-fish/bridge-config', { cache: 'no-store' }).then(r => r.json()).then(j => {
           if (!j.ok) return

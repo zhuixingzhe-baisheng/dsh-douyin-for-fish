@@ -42,9 +42,9 @@
 1. **17 个工具**供 fish 按需调用（读素材 / 创作者通道 / 私信 / 观看）。
 2. **后台私信自动回复**：插件内定时器每 5 分钟跑一次纯 HTTP 轮询（走抖音 IM 的 protobuf 接口，无需浏览器），读到对方新消息 → 通过 fish 的 `/say` 投递 → 取回她说出口的那句话 → 纯 HTTP 发回。**绕开 fish 工具面限制**（见下文）。
 3. **看图**：把视频抽 9 帧拼成九宫格，base64 喂给 fish 的 `/say`，她用 `read_image` 直接看画面。
-4. **DSH 原生设置页**：在大肥鱼设置页里以子标签形式提供「浏览设置 / 私信桥参数 / 私信许可 / 网络参数 / 自动刷闸门」五个子页面，许可名单可勾选、昵称旁显示 sec_uid 便于核对身份；自动刷的开关/次数/时段/是否服从 fish 都在「自动刷闸门」页配。
+4. **DSH 原生设置页**：在大肥鱼设置页里以子标签形式提供「浏览设置（含自动刷闸门）/ 私信桥参数 / 私信许可 / 网络参数」四个子页面，许可名单可勾选、昵称旁显示 sec_uid 便于核对身份；自动刷的开关/次数/时段/是否服从 fish 都在「浏览设置」页下半部的「自动刷闸门」区配（和上半部分的一趟刷参数同页，各自独立保存）。
 5. **发评论（纯 HTTP）**：`douyin_publish_comment` 用完整的 `x-tt-session-dtrait` + `bd-ticket-guard` + `a_bogus` 动态签名（移植自 cv-cat/DouYin_Spider），从已登录的 `creator-state.json` 导出凭据本地现算，**不需要浏览器、零 Python 依赖**。默认演练、显式 `confirm:true` 才真发，同内容去重、一次一条。
-6. **后台自主刷抖音（桥接版）**：定时器跑 `browse.mjs --machine` 拿候选，写成 fish 原生 `browsed:` / `browse:` 事件塞进事件流，复用她自带的「翻一翻 / 便条」调度——**不碰 fish 源码、不改 B 站专用调度器**。闸门用自己的 `gate-config.json`，在设置页「自动刷闸门」子页可配。详见下文「自主刷抖音（桥接版）」。
+6. **后台自主刷抖音（桥接版）**：定时器跑 `browse.mjs --machine` 拿候选，写成 fish 原生 `browsed:` / `browse:` 事件塞进事件流，复用她自带的「翻一翻 / 便条」调度——**不碰 fish 源码、不改 B 站专用调度器**。闸门用自己的 `gate-config.json`，在设置页「浏览设置」页下半部「自动刷闸门」区可配。详见下文「自主刷抖音（桥接版）」。
 
 ## 工具清单（17 个）
 
@@ -129,7 +129,7 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 
 - `browse.mjs --machine` 输出结构化 picks（`bvid` 位置放抖音作品号、标题末尾带「用douyin_open看<作品号>」提示）。
 - `fish-browse-bridge.mjs` 用 `fs.appendFileSync` 以 a+ 追加合法 JSON 行到 `~/.dsh-fish/events.jsonl`（`browsed:<作品号>` 去重 + `browse:<日期> [...]` 记账），`--dry-run` 只读、`--force` 忽略闸门；`FISH_HOME` 可用环境变量覆盖。
-- **自己的闸门（`gate-config.json`，设置页「自动刷闸门」子页可改）**：
+- **自己的闸门（`gate-config.json`，设置页「浏览设置」页下半部「自动刷闸门」区可改）**：
   - `enabled`：总开关，关掉后她不会自己刷（手动 `douyin_browse` 仍可用）。
   - `perDay`：每天最多刷几趟（按 0 点重置，0 = 不刷）。
   - `window`：允许自动刷的时钟时段 `[开始, 结束]`，支持跨零点。
@@ -155,7 +155,7 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 | `pb-decode.mjs` / `pb-editor.mjs` | protobuf 线格式解码 / 请求改写 |
 | `creator-state.json` | Playwright storageState（登录凭证，**绝不入库**） |
 | `http-config.json` | 网络参数 cookie+UA+referer（设置页可改，**绝不入库**） |
-| `gate-config.json` | 自动刷闸门 enabled/perDay/window/respectFish（设置页「自动刷闸门」可改） |
+| `gate-config.json` | 自动刷闸门 enabled/perDay/window/respectFish（设置页「浏览设置」下半部可改） |
 | `imapi-names.json` / `imapi-seen.json` / `dm-allowlist.json` | 昵称表 / 已见消息去重 / 许可名单 |
 
 前置：`douyin-open-cli`（官方 CLI，扫码授权一次）、Playwright-core + Edge（抓包/登录用）、ffmpeg、Node ≥ 20。
