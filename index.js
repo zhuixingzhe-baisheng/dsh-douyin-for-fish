@@ -60,9 +60,10 @@ import { spawn } from 'node:child_process'
 
 // DSH 0.2.2-rc.5 要求每个工具声明 output { schema, render }，缺了注册会被拒
 // （报 "must declare output { schema, render, presentationMeta? }"）。我们的 execute
-// 都返回一段给人/模型看的文本，所以用同一个包装：schema 宽松，render 转成 text 块。
+// 都返回一段给人/模型看的文本（string），所以 schema 必须声明 string——声明成
+// object 会让 ToolOutputError 判 INVALID_TOOL_OUTPUT（字符串不是 plain JSON object）。
 const TEXT_OUTPUT = {
-  schema: { type: 'object', additionalProperties: true },
+  schema: { type: 'string' },
   render(_args, value) {
     const text = typeof value === 'string' ? value : JSON.stringify(value)
     return [{ type: 'text', text: String(text ?? '') }]
