@@ -19,13 +19,28 @@ window.__ModuleLoader__.load({
     const S = s => s // 占位（fish 的 S() 是翻译函数，我们直接中文）
 
     const css = `
-.dfish-douyin{font-family:inherit;max-width:760px}
-.dfish-douyin h3{font-size:15px;margin:18px 0 8px;border-bottom:1px solid var(--dsw-alias-border-l2,#e5e5e5);padding-bottom:5px}
+.dfish-douyin{font-family:inherit;max-width:840px}
+.dfish-douyin .dy-card{border:.5px solid var(--dsw-alias-border-l2,#e5e5e5);border-radius:10px;padding:14px 16px;margin:0 0 14px;background:transparent}
+.dfish-douyin .dy-card>h4{font-size:13px;font-weight:600;color:var(--dsw-alias-label-tertiary,#888);margin:0 0 10px}
+.dfish-douyin .dy-note{font-size:12px;color:var(--dsw-alias-label-tertiary,#888);line-height:1.65;margin:0 0 12px}
+.dfish-douyin .dy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
+.dfish-douyin .dy-fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.dfish-douyin .dy-lab{font-size:13px;font-weight:600;line-height:19px}
+.dfish-douyin .dy-hint{font-size:11.5px;line-height:16px;color:var(--dsw-alias-label-tertiary,#999);white-space:pre-line}
+.dfish-douyin .dy-row{display:flex;align-items:center;gap:6px;margin-top:2px;flex-wrap:wrap}
+.dfish-douyin .dy-dim{font-size:12px;color:var(--dsw-alias-label-tertiary,#999)}
+.dfish-douyin input[type=checkbox].dy-sw{appearance:none;-webkit-appearance:none;position:relative;width:40px;height:22px;border-radius:999px;background:rgba(128,128,128,.28);cursor:pointer;flex:0 0 auto;transition:background .15s;border:0;margin:2px 0}
+.dfish-douyin input[type=checkbox].dy-sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.dfish-douyin input[type=checkbox].dy-sw:checked{background:var(--dsw-alias-state-business-primary,#2563eb)}
+.dfish-douyin input[type=checkbox].dy-sw:checked::after{left:20px}
+.dfish-douyin .dy-step{width:26px;height:26px;padding:0;border:.5px solid var(--dsw-alias-border-l2,#ccc);border-radius:6px;background:var(--dsw-alias-background-tertiary,#f7f9fc);color:var(--dsw-alias-label-primary,#333);font-size:14px;line-height:1;cursor:pointer}
+.dfish-douyin input[type=number]{width:64px;height:26px;padding:0 6px;border:.5px solid var(--dsw-alias-border-l2,#ccc);border-radius:6px;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#222);font-size:13px}
+.dfish-douyin input[type=text]{flex:1;min-width:160px;height:28px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l2,#ccc);border-radius:6px;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#222);font-size:12.5px}
+.dfish-douyin select,.dfish-douyin input[type=time]{height:28px;border:.5px solid var(--dsw-alias-border-l2,#ccc);border-radius:7px;background-color:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#222);color-scheme:inherit;font-size:12.5px;padding:0 8px;outline:none;cursor:pointer;max-width:100%}
+.dfish-douyin select option{background-color:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#222)}
+.dfish-douyin h3,.dfish-douyin .row label{min-width:0}
 .dfish-douyin .row{display:flex;align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap}
-.dfish-douyin .row label{min-width:170px;font-size:13px}
-.dfish-douyin input[type=number]{width:78px;padding:5px 8px;border:.5px solid var(--dsw-alias-border-l2,#ccc);border-radius:5px;background:var(--dsw-alias-background-primary,#fff);color:var(--dsw-alias-label-primary,#222)}
-.dfish-douyin input[type=text]{flex:1;min-width:200px;padding:5px 8px;border:.5px solid var(--dsw-alias-border-l2,#ccc);border-radius:5px;background:var(--dsw-alias-background-primary,#fff);color:var(--dsw-alias-label-primary,#222)}
-.dfish-douyin .hint{font-size:12px;color:var(--dsw-alias-label-tertiary,#888)}
+.dfish-douyin .row label{min-width:150px;font-size:13px}
 .dfish-douyin button{padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer;margin-right:8px}
 .dfish-douyin button:disabled{opacity:.5;cursor:default}
 .dfish-douyin button.ghost{background:var(--dsw-alias-background-tertiary,#eef2f7);color:var(--dsw-alias-label-primary,#333)}
@@ -215,36 +230,95 @@ window.__ModuleLoader__.load({
             '<button class="dy-tab" data-tab="net" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">网络参数</button>' +
           '</div>' +
           '<div id="dy-msg" style="font-size:13px;margin:8px 0"></div>' +
-          '<section id="dy-sec-browse">' +
-          '<p style="font-size:12px;color:var(--dsw-alias-label-tertiary,#888);line-height:1.6">这里管她怎么刷抖音——什么时候自己刷一趟、真刷起来看什么看几条。一次保存全部生效，改动在下一趟刷新时落实。</p>' +
-           '<div style="display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px;border:.5px solid #e5e5e5;border-radius:7px;background:var(--dsw-alias-background-tertiary,#f7f9fc)">' +
-             '<label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer"><input id="dy-gate-enabled" type="checkbox"> 开启自动刷</label>' +
-             '<span style="font-size:11px;color:#999">关掉后她不会自己刷，但她想刷时手动调用 douyin_browse 仍可用。</span>' +
-           '</div>' +
-           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">每天最多刷几次<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">一天里允许自动刷多少趟，按 0 点重置。默认 1；设 0 等于不刷。若同时「服从大肥鱼」，会取两边更小的值。</span></label><input id="dy-gate-perday" type="number" min="0" max="20" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
-           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">上网时段<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">只在这些时钟时段内自动刷，格式 时:分（如 09:00 到 23:30）。跨零点也支持，如 22:00 到 05:00。</span></label><input id="dy-gate-from" type="text" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace" placeholder="02:00"><span style="color:#999">至</span><input id="dy-gate-to" type="text" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace" placeholder="23:00"></div>' +
-           '<div style="display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px;border:.5px solid #e5e5e5;border-radius:7px;background:var(--dsw-alias-background-tertiary,#f7f9fc)">' +
-             '<label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer"><input id="dy-gate-respect" type="checkbox"> 同时服从大肥鱼的开关</label>' +
-             '<span style="font-size:11px;color:#999">勾上（默认）：她那边关了网、关了自动刷或次数更少时，以更严的为准。取消：只按上面这套走，不管大肥鱼怎么设。</span>' +
-           '</div>' +
-          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">每趟条数 topN<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">一趟刷最多给她看几条。和 B 站默认 4 一致；调大她读得多但更慢、更费 token。</span></label><input id="dy-topN" type="number" min="1" max="20" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
-          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">深读条数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">topN 里前几条会打开作品页读完整文案。默认 6；比 topN 小就只有前几条有文案、其余只看封面/标题。</span></label><input id="dy-deepRead" type="number" min="1" max="20" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
-          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">看过去重天数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">几天内刷到过的作品不再重复推给她。默认 7 天；设 0 或很大会让她总看到同一批。</span></label><input id="dy-seenDays" type="number" min="1" max="60" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
-          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">推荐流滚动屏数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">打开抖音后往下滚几屏攒候选。默认 3 屏约 30 条；调大候选更多但一趟更慢。</span></label><input id="dy-scrolls" type="number" min="1" max="10" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
-          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">补分享的会话数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">推荐流候选不够时，从你许可的会话里取几个朋友分享的视频来补。默认 3；0 = 不补。</span></label><input id="dy-chats" type="number" min="0" max="10" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
-          '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">关键词黑名单<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">标题或作者含这些词的直接跳过，不进她的素材。用逗号或中文逗号分隔；她自己的判断不受影响。</span></label><input id="dy-avoid" type="text" style="flex:1;min-width:200px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
-           '<div style="margin:16px 0 4px;font-size:14px;font-weight:600;border-bottom:1px solid #e5e5e5;padding-bottom:5px">发评论</div>' +
-           '<p style="font-size:12px;color:var(--dsw-alias-label-tertiary,#888);line-height:1.6;margin:4px 0 10px">她用下面登录的号发评论，别人看得见。评论内容与发不发由她自己定，这里只定规矩。</p>' +
-           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 18px">' +
-              '<div style="font-size:13px"><label style="display:flex;align-items:center;gap:7px;font-weight:600;cursor:pointer"><input id="dy-comment-allow" type="checkbox"> 允许在评论区说话</label><span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px">模型自己写评论内容，养成前期不建议开启，除非你乐意看她出去发些意义不明的话。</span></div>' +
-              '<div style="display:flex;align-items:flex-start;gap:8px"><label style="min-width:96px;font-size:13px;font-weight:600">每天评论几条<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);font-weight:400;margin-top:2px">只能评她当天刷到或看过的视频；0 为不发。建议 1–3 条，太多容易限流。</span></label><input id="dy-comment-perday" type="number" min="0" max="10" style="width:62px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
-              '<div style="display:flex;align-items:flex-start;gap:8px"><label style="min-width:96px;font-size:13px;font-weight:600">每天回复几条<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);font-weight:400;margin-top:2px">回别人在她评论下的话；0 为不回。建议 1–3 条。</span></label><input id="dy-comment-replyperday" type="number" min="0" max="10" style="width:62px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
-              '<div style="font-size:13px"><label style="display:flex;align-items:center;gap:7px;font-weight:600;cursor:pointer"><input id="dy-comment-replyto" type="checkbox"> 允许回复别人</label><span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px">关掉后回复照样转给她，但她回不了。</span></div>' +
-              '<div style="display:flex;align-items:flex-start;gap:8px"><label style="min-width:96px;font-size:13px;font-weight:600">查回复间隔<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);font-weight:400;margin-top:2px">隔这么久查一次她近 7 天评论下的新回复。</span></label><select id="dy-comment-scanmin" style="padding:5px 8px;border:.5px solid #ccc;border-radius:5px"><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option><option value="60">1 小时</option><option value="120">2 小时</option><option value="360">6 小时</option><option value="720">12 小时</option></select></div>' +
-              '<div style="display:flex;align-items:flex-start;gap:8px"><label style="min-width:96px;font-size:13px;font-weight:600">评论时段<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);font-weight:400;margin-top:2px">只在这个时段内能发评论和回复；跨零点也支持。</span></label><input id="dy-comment-from" type="text" style="width:68px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace" placeholder="20:00"><span style="color:#999">到</span><input id="dy-comment-to" type="text" style="width:68px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace" placeholder="23:00"></div>' +
-           '</div>' +
-           '<p id="dy-comment-stats" style="font-size:12px;color:var(--dsw-alias-label-tertiary,#888);margin:10px 0 0">今天：发了 0/3 条，回了 0/4 条。</p>' +
-          '<div style="margin-top:14px"><button id="dy-save" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存全部设置</button></div>' +
+            '<section id="dy-sec-browse">' +
+            '<div class="dy-card">' +
+            '<h4>上网</h4>' +
+            '<div class="dy-grid">' +
+            '<div class="dy-fld"><span class="dy-lab">允许她上网</span><span class="dy-hint">关掉后她自己翻视频、看画面、发评论都用不了。</span><input type="checkbox" class="dy-sw" id="dy-online-enabled"></div>' +
+            '<div class="dy-fld"><span class="dy-lab">上网时段</span><span class="dy-hint">默认跟着「几点醒」走。她睡着的时候不会出门翻视频；跨零点也支持。</span><div class="dy-row"><input type="time" id="dy-online-from" value="02:00"><span class="dy-dim">到</span><input type="time" id="dy-online-to" value="23:00"></div><span class="dy-dim" id="dy-online-span"></span></div>' +
+            '</div></div>' +
+            '<div class="dy-card">' +
+            '<h4>按时间自动替她逛一圈</h4>' +
+            '<p class="dy-note">到点自己出去走一趟：只看、只记，不叫醒她，也不会把视频标题塞进每一轮。她下次醒来只会看到一行「今天又翻到了哪几条」。</p>' +
+            '<div class="dy-grid">' +
+            '<div class="dy-fld"><span class="dy-lab">开启自动刷</span><span class="dy-hint">关掉后她不会自己刷，但她想刷时手动调用 douyin_browse 仍可用。</span><input type="checkbox" class="dy-sw" id="dy-auto-enabled"></div>' +
+            '<div class="dy-fld"><span class="dy-lab">每天最多刷几次</span><span class="dy-hint">一天里允许自动刷多少趟，按 0 点重置。默认 1；设 0 等于不刷。若同时「服从大肥鱼」，会取两边更小的值。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-auto-perday" min="0" max="20"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">次</span></div></div>' +
+            '<div class="dy-fld"><span class="dy-lab">同时服从大肥鱼的开关</span><span class="dy-hint">勾上（默认）：她那边关了网、关了自动刷或次数更少时，以更严的为准。取消：只按上面这套走。</span><input type="checkbox" class="dy-sw" id="dy-auto-respect"></div>' +
+            '<div class="dy-fld"><span class="dy-lab">积压视频</span><span class="dy-hint">有积压时会在她那边开一轮，让她自己挑；没有积压时只提示，不会叫醒她。</span><div class="dy-row"><button type="button" id="dy-go-browse" class="ghost">现在去看积压的视频</button></div></div>' +
+            '</div></div>' +
+            '<div class="dy-card">' +
+            '<h4>翻视频</h4>' +
+            '<p class="dy-note">她翻首页、搜索、相关推荐或点开一条时用这几项；「每天最多刷几次」除外，它只管自动逛。</p>' +
+            '<div class="dy-grid">' +
+            '<div class="dy-fld"><span class="dy-lab">整理只看最近几天</span><span class="dy-hint">自动整理只翻这段时间里刷到、还没给她看的；更久之前的旧作品不会再被重新摆出来。手动按「现在去看积压的视频」不受它限制。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-seenDays" min="1" max="60"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">天</span></div></div>' +
+            '<div class="dy-fld"><span class="dy-lab">每次翻几条</span><span class="dy-hint">一次最多挑几条给她；挑中的每条都整条取来，简介、标签和热评一起给她。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-topN" min="1" max="20"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">条</span></div></div>' +
+            '<div class="dy-fld"><span class="dy-lab">每条读几条热评</span><span class="dy-hint">超过 20 按 20 算；0 为不读热评。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-deepRead" min="0" max="20"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">条</span></div></div>' +
+            '<div class="dy-fld"><span class="dy-lab">每条读几条弹幕</span><span class="dy-hint">抖音暂无弹幕接口，此项预留：填了也不会读，等平台能力补上再启用。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-danmaku" min="0" max="30"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">条</span></div></div>' +
+            '<div class="dy-fld"><span class="dy-lab">推荐流滚动屏数</span><span class="dy-hint">打开抖音后往下滚几屏攒候选。默认 3 屏约 30 条；调大候选更多但一趟更慢。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-scrolls" min="1" max="10"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">屏</span></div></div>' +
+            '<div class="dy-fld"><span class="dy-lab">补分享的会话数</span><span class="dy-hint">推荐流候选不够时，从你许可的会话里取几个朋友分享的视频来补。默认 3；0 = 不补。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-chats" min="0" max="10"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">个</span></div></div>' +
+            '</div></div>' +
+            '<div class="dy-card">' +
+            '<h4>看视频画面</h4>' +
+            '<p class="dy-note">她点名一条视频，抽几帧拼成一张图来看。这一组只管视频抽帧，跟她读你发的图片、本机图片没有关系。</p>' +
+            '<div class="dy-grid">' +
+            '<div class="dy-fld"><span class="dy-lab">允许看视频画面</span><span class="dy-hint">需要本机有 ffmpeg，且「允许她上网」开着。</span><input type="checkbox" class="dy-sw" id="dy-video-enabled"></div>' +
+            '<div class="dy-fld"><span class="dy-lab">每天看几条视频画面</span><span class="dy-hint">看成功一条算一条；每条抽九帧拼成一张图。0 为不看。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-video-perday" min="0" max="6"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">条</span></div></div>' +
+            '<div class="dy-fld"><span class="dy-lab">每条取几帧</span><span class="dy-hint">她没指定时刻时均匀抽这么多帧，再拼成一张图给她看。9 帧是 3×3 的正方形；范围 4–30。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-video-frames" min="4" max="30"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">帧</span></div></div>' +
+            '</div></div>' +
+            '<div class="dy-card">' +
+            '<h4>请求节奏</h4>' +
+            '<p class="dy-note">调慢能少被抖音风控。真被风控了（一直报错、或提示请求频繁）：先把「两次请求最少隔多久」调大到 2000–3000 毫秒，停一小时再试，不要连续重试。</p>' +
+            '<div class="dy-grid">' +
+            '<div class="dy-fld"><span class="dy-lab">两次请求最少隔多久</span><span class="dy-hint">默认 800 毫秒。被风控过就先调到 3000。此项数值会存下，供请求脚本读取。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-pace-min" min="200" max="120000" step="100"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">毫秒</span></div></div>' +
+            '<div class="dy-fld"><span class="dy-lab">随机多等</span><span class="dy-hint">每次再随机多等 0 到这么久；0 为不加。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-pace-jitter" min="0" max="60000" step="100"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">毫秒</span></div></div>' +
+            '</div></div>' +
+            '<div class="dy-card">' +
+            '<h4>字幕</h4>' +
+            '<p class="dy-note">抖音短视频没有独立字幕轨；本组为预留，存下设置，等能力补上再启用。</p>' +
+            '<div class="dy-grid">' +
+            '<div class="dy-fld"><span class="dy-lab">允许读字幕</span><span class="dy-hint">预留。</span><input type="checkbox" class="dy-sw" id="dy-sub-enabled"></div>' +
+            '<div class="dy-fld"><span class="dy-lab">一次读多少字幕</span><span class="dy-hint">预留。</span><select id="dy-sub-read"><option value="page">一页</option><option value="whole">整条</option></select></div>' +
+            '</div></div>' +
+            '<div class="dy-card">' +
+            '<h4>屏蔽</h4>' +
+            '<p class="dy-note">翻视频和点名看画面都管；最短时长只管列表，她点名要看的那条不查时长。</p>' +
+            '<div class="dy-grid">' +
+            '<div class="dy-fld" style="grid-column:1/-1"><span class="dy-lab">屏蔽关键词</span><span class="dy-hint">标题、作者名或标签含这些词的跳过；逗号分隔。</span><input type="text" id="dy-avoid" placeholder="恐怖，血腥，鬼畜，政治"></div>' +
+            '<div class="dy-fld"><span class="dy-lab">最短时长</span><span class="dy-hint">列表里比这短的视频跳过；0 为不限。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-min-duration" min="0" max="3600"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">秒</span></div></div>' +
+            '<div class="dy-fld" style="grid-column:1/-1"><span class="dy-lab">作者黑名单</span><span class="dy-hint">跳过这些作者的作品（mid 或昵称，逗号分隔）。名单只在这里改，她自己拉黑不了。</span><input type="text" id="dy-avoid-ups" placeholder="12345678，87654321"></div>' +
+            '</div></div>' +
+            '<div class="dy-card">' +
+            '<h4>发评论</h4>' +
+            '<p class="dy-note">她用下面登录的号发评论，别人看得见。</p>' +
+            '<div class="dy-grid">' +
+            '<div class="dy-fld"><span class="dy-lab">允许在评论区说话</span><span class="dy-hint">模型自己写评论内容，养成前期不建议开启，除非你想看她出去发些意义不明的话。</span><input type="checkbox" class="dy-sw" id="dy-comment-allow"></div>' +
+            '<div class="dy-fld"><span class="dy-lab">每天评论几条</span><span class="dy-hint">只能评她当天刷到或看过的视频；0 为不发。建议 1–3 条，太多容易限流。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-comment-perday" min="0" max="10"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">条</span></div></div>' +
+            '<div class="dy-fld"><span class="dy-lab">每天回复几条</span><span class="dy-hint">回别人在她评论下的话；回你的不计数。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-comment-replyperday" min="0" max="10"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">条</span></div></div>' +
+            '<div class="dy-fld"><span class="dy-lab">允许回复别人</span><span class="dy-hint">关掉后回复照样转给她，但她回不了。</span><input type="checkbox" class="dy-sw" id="dy-comment-replyto"></div>' +
+            '<div class="dy-fld"><span class="dy-lab">查回复间隔</span><span class="dy-hint">隔这么久查一次她近 7 天评论下的新回复。</span><select id="dy-comment-scanmin"><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option><option value="60">1 小时</option><option value="120">2 小时</option><option value="360">6 小时</option><option value="720">12 小时</option></select></div>' +
+            '<div class="dy-fld"><span class="dy-lab">评论时段</span><span class="dy-hint">只在这个时段内能发评论和回复；跨零点也支持。</span><div class="dy-row"><input type="time" id="dy-comment-from" value="20:00"><span class="dy-dim">到</span><input type="time" id="dy-comment-to" value="23:00"></div><span class="dy-dim" id="dy-comment-span"></span></div>' +
+            '</div>' +
+            '<p class="dy-note" id="dy-comment-stats" style="margin-top:10px">今天：发了 0/3 条，回了 0/4 条。</p>' +
+            '</div>' +
+            '<div class="dy-card">' +
+            '<h4>有人 @ 她</h4>' +
+            '<p class="dy-note">别人在动态或视频评论区 @ 她时，把这件事递给她；要不要去看、要不要回，由她自己判断。抖音目前没有稳定的 @ 扫描接口，本组为预留：存下设置，等能力补上再启用。</p>' +
+            '<div class="dy-grid">' +
+            '<div class="dy-fld"><span class="dy-lab">收 @</span><span class="dy-hint">先用下面的号登录；隔几分钟去看一次消息中心。</span><input type="checkbox" class="dy-sw" id="dy-at-enabled"></div>' +
+            '<div class="dy-fld"><span class="dy-lab">查看间隔</span><span class="dy-hint">主人 @ 的话，最多等这么久就会叫醒她。</span><select id="dy-at-scanmin"><option value="1">1 分钟</option><option value="2">2 分钟</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option><option value="60">1 小时</option></select></div>' +
+            '<div class="dy-fld"><span class="dy-lab">每天最多递几条</span><span class="dy-hint">超出的留到明天，不丢。</span><div class="dy-row"><button type="button" class="dy-step" data-dir="down">−</button><input type="number" id="dy-at-perdaymax" min="0" max="100"><button type="button" class="dy-step" data-dir="up">+</button><span class="dy-dim">条</span></div></div>' +
+            '<div class="dy-fld"><span class="dy-lab">非主人的 @ 也递</span><span class="dy-hint">只递给她，不替她回；她看不看、回不回由她自己判断。</span><input type="checkbox" class="dy-sw" id="dy-at-others"></div>' +
+            '<div class="dy-fld"><span class="dy-lab">主人 @ 时当场叫醒</span><span class="dy-hint">算一次单独的叫醒，不占每天的叫醒次数。</span><input type="checkbox" class="dy-sw" id="dy-at-wake"></div>' +
+            '</div></div>' +
+            '<div class="dy-card">' +
+            '<h4>领养人验证</h4>' +
+            '<p class="dy-note">填你自己的号，一般是大号；昵称用来在评论开头 @ 你，uid 用来认出你在她评论下的回复。要「保存这二者」才存；登录态到期重导不影响这里。</p>' +
+            '<div class="dy-grid">' +
+            '<div class="dy-fld"><span class="dy-lab">你的 uid</span><span class="dy-hint">主页地址里那串数字，用来认出你在她评论下的回复。</span><input type="text" id="dy-owner-uid" placeholder="数字，比如 12345678"></div>' +
+            '<div class="dy-fld"><span class="dy-lab">要 @ 的昵称</span><span class="dy-hint">要跟抖音上显示的一字不差（带空格也照填）。没填就 @ 不出来。</span><input type="text" id="dy-owner-nickname" placeholder="评论里 @ 的就是这个名字"></div>' +
+            '<div class="dy-fld"><span class="dy-lab">评论开头 @ 你</span><span class="dy-hint">只加在她发的评论上，回复不加；没填昵称就不 @。</span><input type="checkbox" class="dy-sw" id="dy-owner-atcomment"></div>' +
+            '</div></div>' +
+            '<div style="margin-top:4px"><button id="dy-save" style="padding:8px 18px">保存全部设置</button></div>'
           '</section><section id="dy-sec-bridge" style="display:none">' +
           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">私信桥参数</h3>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">防抖窗口（毫秒）<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">同一会话短时间内来的多条消息合并成一条再投给她，省 token。默认 3000（3 秒）；调 0  相当于 关合并（需填 500 以上）。</span></label><input id="dy-debounce" type="number" min="500" max="120000" step="500" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
@@ -291,6 +365,32 @@ window.__ModuleLoader__.load({
           if (name === 'net') loadNetConfig()
         }
         tabs.forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)))
+        // 数字步进器：stepUp/stepDown 自动遵守 min/max
+        panel.addEventListener('click', (e) => {
+          const t = e.target
+          if (t && t.classList && t.classList.contains('dy-step')) {
+            const inp = t.dataset.dir === 'up' ? t.previousElementSibling : t.nextElementSibling
+            if (inp && inp.tagName === 'INPUT') {
+              t.dataset.dir === 'up' ? inp.stepUp() : inp.stepDown()
+              inp.dispatchEvent(new Event('change', { bubbles: true }))
+            }
+          }
+        })
+        // 时段跨度说明（24 小时制，跨零点标次日）
+        const spanHint = (from, to) => {
+          const m = (v) => { const x = /^(\d{1,2}):(\d{2})$/.exec(String(v || '')); return x ? (+x[1]) * 60 + (+x[2]) : null }
+          const a = m(from), b = m(to); if (a === null || b === null) return ''
+          const span = (b - a + 1440) % 1440
+          const dur = span % 60 === 0 ? (span / 60) + ' 小时' : Math.floor(span / 60) + ' 小时 ' + (span % 60) + ' 分'
+          return '24 小时制：' + from + ' → ' + (b < a ? '次日 ' : '') + to + '（' + dur + '）'
+        }
+        const refreshSpans = () => {
+          const o1 = $('dy-online-span'); if (o1) o1.textContent = spanHint($('dy-online-from').value, $('dy-online-to').value)
+          const o2 = $('dy-comment-span'); if (o2) o2.textContent = spanHint($('dy-comment-from').value, $('dy-comment-to').value)
+        }
+        for (const id of ['dy-online-from','dy-online-to','dy-comment-from','dy-comment-to']) {
+          const el = $(id); if (el) el.addEventListener('change', refreshSpans)
+        }
         const say = (msg, popup) => {
           const box = $('dy-msg')
           box.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:6px;background:#e8f7ee;color:#166534;border:1px solid #bbf7d0;font-size:13px;font-weight:500">' +
@@ -304,28 +404,40 @@ window.__ModuleLoader__.load({
           clearTimeout(window.__dyMsgTimer)
           window.__dyMsgTimer = setTimeout(() => { box.innerHTML = '' }, 8000)
         }
-        // 加载配置
+        // 加载配置（B 站式全模块回填）
+        const setv = (id, v) => { const el = $(id); if (el) el.value = v }
+        const setc = (id, v) => { const el = $(id); if (el) el.checked = !!v }
         fetch('/api/douyin-for-fish/config', { cache: 'no-store' }).then(r => r.json()).then(j => {
           if (!j.ok) return say('配置读取失败：' + (j.error || ''))
           const c = j.config
-          $('dy-topN').value = c.topN
-          $('dy-deepRead').value = c.deepRead
-          $('dy-seenDays').value = c.seenDays
-          $('dy-scrolls').value = c.maxFeedScrolls
-          $('dy-chats').value = c.maxShareChats
-          $('dy-avoid').value = (c.avoid || []).join('，')
-           const cm = c.comment || {}
-           $('dy-comment-allow').checked = cm.enabled === true
-           $('dy-comment-perday').value = cm.perDay ?? 3
-           $('dy-comment-replyperday').value = cm.replyPerDay ?? 4
-           $('dy-comment-replyto').checked = cm.replyToReplies !== false
-           $('dy-comment-scanmin').value = String(cm.scanEveryMin ?? 30)
-           const cmWin = Array.isArray(cm.window) && cm.window.length >= 2 ? cm.window : ['20:00', '23:00']
-           $('dy-comment-from').value = cmWin[0]
-           $('dy-comment-to').value = cmWin[1]
-           if (j.stats) $('dy-comment-stats').textContent = '今天：发了 ' + j.stats.used + '/' + (cm.perDay ?? 3) + ' 条，回了 ' + j.stats.replyUsed + '/' + (cm.replyPerDay ?? 4) + ' 条。'
+          setv('dy-topN', c.topN); setv('dy-deepRead', c.deepRead); setv('dy-seenDays', c.seenDays)
+          setv('dy-scrolls', c.maxFeedScrolls); setv('dy-chats', c.maxShareChats)
+          setv('dy-avoid', (c.avoid || []).join('，')); setv('dy-danmaku', c.danmaku ?? 0)
+          setv('dy-min-duration', c.minDuration ?? 0); setv('dy-avoid-ups', (c.avoidUps || []).join('，'))
+          const on = c.online || {}
+          setc('dy-online-enabled', on.enabled !== false)
+          const ow = Array.isArray(on.window) && on.window.length >= 2 ? on.window : ['02:00','23:00']
+          setv('dy-online-from', ow[0]); setv('dy-online-to', ow[1])
+          const vd = c.video || {}
+          setc('dy-video-enabled', vd.enabled !== false); setv('dy-video-perday', vd.perDay ?? 5); setv('dy-video-frames', vd.frames ?? 9)
+          const pc = c.pace || {}
+          setv('dy-pace-min', pc.minIntervalMs ?? 800); setv('dy-pace-jitter', pc.jitterMs ?? 500)
+          const sb = c.sub || {}
+          setc('dy-sub-enabled', sb.enabled === true); setv('dy-sub-read', sb.read || 'page')
+          const at = c.at || {}
+          setc('dy-at-enabled', at.enabled === true); setv('dy-at-scanmin', String(at.scanEveryMin ?? 5))
+          setv('dy-at-perdaymax', at.perDayMax ?? 20); setc('dy-at-others', at.others !== false); setc('dy-at-wake', at.ownerWake !== false)
+          const ow2 = c.owner || {}
+          setv('dy-owner-uid', ow2.uid || ''); setv('dy-owner-nickname', ow2.nickname || ''); setc('dy-owner-atcomment', ow2.atInComment !== false)
+          const cm = c.comment || {}
+          setc('dy-comment-allow', cm.enabled === true); setv('dy-comment-perday', cm.perDay ?? 3); setv('dy-comment-replyperday', cm.replyPerDay ?? 4)
+          setc('dy-comment-replyto', cm.replyToReplies !== false); setv('dy-comment-scanmin', String(cm.scanEveryMin ?? 30))
+          const cmWin = Array.isArray(cm.window) && cm.window.length >= 2 ? cm.window : ['20:00','23:00']
+          setv('dy-comment-from', cmWin[0]); setv('dy-comment-to', cmWin[1])
+          if (j.stats) setv('dy-comment-stats', '今天：发了 ' + j.stats.used + '/' + (cm.perDay ?? 3) + ' 条，回了 ' + j.stats.replyUsed + '/' + (cm.replyPerDay ?? 4) + ' 条。')
         }).catch(e => sayErr('配置读取失败：' + e.message))
         loadGateConfig()
+        if (typeof refreshSpans === 'function') refreshSpans()
         // 加载私信桥参数
         fetch('/api/douyin-for-fish/bridge-config', { cache: 'no-store' }).then(r => r.json()).then(j => {
           if (!j.ok) return
@@ -336,30 +448,33 @@ window.__ModuleLoader__.load({
           $('dy-readtimeout').value = b.readerTimeoutMs
           $('dy-port').value = b.fishPort
         }).catch(() => {})
-        // 保存配置
+        // 保存配置（B 站式全模块，一次写两个文件）
         $('dy-save').addEventListener('click', async () => {
           const body = {
-            topN: Number($('dy-topN').value) || 4,
-            deepRead: Number($('dy-deepRead').value) || 6,
-            seenDays: Number($('dy-seenDays').value) || 7,
-            maxFeedScrolls: Number($('dy-scrolls').value) || 3,
-            maxShareChats: Number($('dy-chats').value) || 0,
-            avoid: $('dy-avoid').value.split(/[,，]/).map(s => s.trim()).filter(Boolean).slice(0, 20),
-            sources: ['feed', 'share', 'search'],
-             comment: {
-               enabled: $('dy-comment-allow').checked,
-               perDay: Number($('dy-comment-perday').value) || 0,
-               replyPerDay: Number($('dy-comment-replyperday').value) || 0,
-               replyToReplies: $('dy-comment-replyto').checked,
-               scanEveryMin: Number($('dy-comment-scanmin').value) || 30,
-               window: [$('dy-comment-from').value.trim() || '20:00', $('dy-comment-to').value.trim() || '23:00'],
-             },
+            topN: Number($('dy-topN').value) || 4, deepRead: Number($('dy-deepRead').value) || 0,
+            seenDays: Number($('dy-seenDays').value) || 7, maxFeedScrolls: Number($('dy-scrolls').value) || 3,
+            maxShareChats: Number($('dy-chats').value) || 0, danmaku: Number($('dy-danmaku').value) || 0,
+            avoid: $('dy-avoid').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean).slice(0,20),
+            avoidUps: $('dy-avoid-ups').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean).slice(0,50),
+            minDuration: Number($('dy-min-duration').value) || 0,
+            sources: ['feed','share','search'],
+            online: { enabled: $('dy-online-enabled').checked, window: [$('dy-online-from').value.trim() || '02:00', $('dy-online-to').value.trim() || '23:00'] },
+            video: { enabled: $('dy-video-enabled').checked, perDay: Number($('dy-video-perday').value) || 0, frames: Number($('dy-video-frames').value) || 9 },
+            pace: { minIntervalMs: Number($('dy-pace-min').value) || 800, jitterMs: Number($('dy-pace-jitter').value) || 0 },
+            sub: { enabled: $('dy-sub-enabled').checked, read: $('dy-sub-read').value },
+            at: { enabled: $('dy-at-enabled').checked, scanEveryMin: Number($('dy-at-scanmin').value) || 5, perDayMax: Number($('dy-at-perdaymax').value) || 0, others: $('dy-at-others').checked, ownerWake: $('dy-at-wake').checked },
+            owner: { uid: $('dy-owner-uid').value.trim(), nickname: $('dy-owner-nickname').value.trim(), atInComment: $('dy-owner-atcomment').checked },
+            comment: {
+              enabled: $('dy-comment-allow').checked, perDay: Number($('dy-comment-perday').value) || 0,
+              replyPerDay: Number($('dy-comment-replyperday').value) || 0, replyToReplies: $('dy-comment-replyto').checked,
+              scanEveryMin: Number($('dy-comment-scanmin').value) || 30,
+              window: [$('dy-comment-from').value.trim() || '20:00', $('dy-comment-to').value.trim() || '23:00'],
+            },
           }
           const gateBody = {
-            enabled: $('dy-gate-enabled').checked,
-            perDay: Number($('dy-gate-perday').value) || 0,
-            window: [$('dy-gate-from').value.trim() || '02:00', $('dy-gate-to').value.trim() || '23:00'],
-            respectFish: $('dy-gate-respect').checked,
+            enabled: $('dy-auto-enabled').checked, perDay: Number($('dy-auto-perday').value) || 0,
+            window: [$('dy-online-from').value.trim() || '02:00', $('dy-online-to').value.trim() || '23:00'],
+            respectFish: $('dy-auto-respect').checked,
           }
           try {
             const [r, gr] = await Promise.all([
@@ -371,6 +486,7 @@ window.__ModuleLoader__.load({
             else sayErr('保存失败：' + (j.error || gj.error || ''))
           } catch (e) { sayErr('保存失败：' + e.message) }
         })
+        $('dy-go-browse').addEventListener('click', () => say('这项还没接上：目前积压查看由定时器在「她醒来」时自动处理，手动触发按钮等后续补。'))
         // 加载会话 + 许可
         let allowState = []
         fetch('/api/douyin-for-fish/allowlist', { cache: 'no-store' }).then(r => r.json()).then(j => {
@@ -507,12 +623,9 @@ window.__ModuleLoader__.load({
           fetch('/api/douyin-for-fish/gate-config', { cache: 'no-store' }).then(r => r.json()).then(j => {
             if (!j.ok) return
             const g = j.config || {}
-            $('dy-gate-enabled').checked = g.enabled !== false
-            $('dy-gate-perday').value = g.perDay ?? 1
-            const win = Array.isArray(g.window) && g.window.length >= 2 ? g.window : ['02:00', '23:00']
-            $('dy-gate-from').value = win[0]
-            $('dy-gate-to').value = win[1]
-            $('dy-gate-respect').checked = g.respectFish !== false
+            setc('dy-auto-enabled', g.enabled !== false)
+            setv('dy-auto-perday', g.perDay ?? 1)
+            setc('dy-auto-respect', g.respectFish !== false)
           }).catch(() => {})
         }
 

@@ -950,12 +950,26 @@ export async function apply(ctx /* , config */) {
   // DSH 原生设置页 API：读写刷抖音参数（只碰我们自己的配置，不碰 fish 数据）
   const CONFIG_FILE = homedir() + '/.dsh/tools/douyin-creator/browse-config.json'
   const COMMENT_DEFAULTS = { enabled: false, perDay: 3, replyPerDay: 4, replyToReplies: true, scanEveryMin: 30, window: ['20:00', '23:00'] }
-  const DEFAULTS = { topN: 4, deepRead: 6, seenDays: 7, avoid: ['恐怖', '血腥', '鬼畜', '政治'], sources: ['feed', 'share', 'search'], maxFeedScrolls: 3, maxShareChats: 3, comment: COMMENT_DEFAULTS }
+  const EXTRA_DEFAULTS = {
+    online: { enabled: true, window: ['02:00', '23:00'] },
+    video: { enabled: true, perDay: 5, frames: 9 },
+    pace: { minIntervalMs: 800, jitterMs: 500 },
+    sub: { enabled: false, read: 'page' },
+    danmaku: 0,
+    at: { enabled: false, scanEveryMin: 5, perDayMax: 20, others: true, ownerWake: true },
+    owner: { uid: '', nickname: '', atInComment: true },
+    avoidUps: [], minDuration: 0,
+  }
+  const DEFAULTS = { topN: 4, deepRead: 6, seenDays: 7, avoid: ['恐怖', '血腥', '鬼畜', '政治'], sources: ['feed', 'share', 'search'], maxFeedScrolls: 3, maxShareChats: 3, comment: COMMENT_DEFAULTS, ...EXTRA_DEFAULTS }
   const readBrowseConfig = () => {
     let cfg = {}
     try { cfg = JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) } catch { /* 缺省 */ }
     const merged = { ...DEFAULTS, ...cfg }
     merged.comment = { ...COMMENT_DEFAULTS, ...(cfg.comment || {}) }
+    for (const k of ['online','video','pace','sub','at','owner']) merged[k] = { ...(DEFAULTS[k]||{}), ...(cfg[k]||{}) }
+    if (Array.isArray(cfg.avoidUps)) merged.avoidUps = cfg.avoidUps
+    if (Number.isFinite(Number(cfg.minDuration))) merged.minDuration = Number(cfg.minDuration)
+    if (Number.isFinite(Number(cfg.danmaku))) merged.danmaku = Number(cfg.danmaku)
     if (merged.comment.enabled === undefined && cfg.commentPolicy === 'off') merged.comment.enabled = false
     return merged
   }
@@ -994,6 +1008,12 @@ export async function apply(ctx /* , config */) {
               scanEveryMin: [5, 10, 15, 30, 60, 120, 360, 720].includes(Number(pc.scanEveryMin)) ? Number(pc.scanEveryMin) : 30,
               window: [hhmm(Array.isArray(pc.window) ? pc.window[0] : '', '20:00'), hhmm(Array.isArray(pc.window) ? pc.window[1] : '', '23:00')],
             }
+            for (const k of ['online','video','pace','sub','at','owner']) {
+              if (p[k] && typeof p[k] === 'object' && !Array.isArray(p[k])) cfg[k] = { ...(DEFAULTS[k]||{}), ...p[k] }
+            }
+            cfg.avoidUps = Array.isArray(p.avoidUps) ? p.avoidUps.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim().slice(0,40)).slice(0,50) : []
+            cfg.minDuration = num.call(null, 'minDuration', 0, 0, 3600)
+            cfg.danmaku = num.call(null, 'danmaku', 0, 0, 30)
             const file = CONFIG_FILE
             const mkdir = (await import('node:fs/promises')).mkdir
             await mkdir(file.substring(0, file.lastIndexOf('/')), { recursive: true })
