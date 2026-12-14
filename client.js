@@ -233,6 +233,10 @@ window.__ModuleLoader__.load({
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">推荐流滚动屏数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">打开抖音后往下滚几屏攒候选。默认 3 屏约 30 条；调大候选更多但一趟更慢。</span></label><input id="dy-scrolls" type="number" min="1" max="10" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">补分享的会话数<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">推荐流候选不够时，从你许可的会话里取几个朋友分享的视频来补。默认 3；0 = 不补。</span></label><input id="dy-chats" type="number" min="0" max="10" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">关键词黑名单<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">标题或作者含这些词的直接跳过，不进她的素材。用逗号或中文逗号分隔；她自己的判断不受影响。</span></label><input id="dy-avoid" type="text" style="flex:1;min-width:200px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
+           '<div style="display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px;border:.5px solid #e5e5e5;border-radius:7px;background:var(--dsw-alias-background-tertiary,#f7f9fc)">' +
+             '<label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer"><input id="dy-comment-allow" type="checkbox"> 允许评论</label>' +
+             '<span style="font-size:11px;color:#999">勾上（默认）：她可以自己决定要不要评论、评论什么。取消：彻底关掉评论，她不会发任何评论——由你决定，不由她。</span>' +
+           '</div>' +
           '<div style="margin-top:14px"><button id="dy-save" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存全部设置</button></div>' +
           '</section><section id="dy-sec-bridge" style="display:none">' +
           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">私信桥参数</h3>' +
@@ -303,6 +307,7 @@ window.__ModuleLoader__.load({
           $('dy-scrolls').value = c.maxFeedScrolls
           $('dy-chats').value = c.maxShareChats
           $('dy-avoid').value = (c.avoid || []).join('，')
+          $('dy-comment-allow').checked = (c.commentPolicy || 'allow') !== 'off'
         }).catch(e => sayErr('配置读取失败：' + e.message))
         loadGateConfig()
         // 加载私信桥参数
@@ -325,6 +330,7 @@ window.__ModuleLoader__.load({
             maxShareChats: Number($('dy-chats').value) || 0,
             avoid: $('dy-avoid').value.split(/[,，]/).map(s => s.trim()).filter(Boolean).slice(0, 20),
             sources: ['feed', 'share', 'search'],
+            commentPolicy: $('dy-comment-allow').checked ? 'allow' : 'off',
           }
           const gateBody = {
             enabled: $('dy-gate-enabled').checked,

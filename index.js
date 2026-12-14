@@ -221,7 +221,8 @@ const douyinPublishComment = {
   description:
     '什么时候想起它：想在某条抖音视频下面留一条评论、或回复某条评论的时候（例如跟作品互动、替主人传句话）。' +
     '参数 video 是视频链接/数字 id，text 是评论正文，可选 replyOf 是评论 id（填了就是回复该评论）。' +
-    '出于安全，默认只做演练不真发：先返回请求预览；确认真要发出去，必须显式把 confirm 设为 true。' +
+    '先说清楚：能不能发评论由主人在设置页决定——主人若把评论关掉，我这条工具就不接；主人若开着，发不发、发什么由我自己定。' +
+    '即便在允许状态，默认也只做演练不真发：先返回请求预览；确认真要发出去，必须显式把 confirm 设为 true。' +
     '同一条视频+同一段文字+同一回复对象只会发一次（去重台账），且一次只发一条、没有批量。' +
     '返回一句说明：演练预览 / 发布成功（附评论 id）/ 已发过被拒。',
   parameters: {
@@ -243,6 +244,11 @@ const douyinPublishComment = {
       const confirm = args?.confirm === true
       if (!input || !text) return '发评论需要视频（链接或 id）和评论正文，两样都给我。'
       if (text.length > 200) return '评论太长了（超过 200 字）， shortened 一下再发。'
+      // 总开关：主人可以在设置页彻底关掉评论；关掉后这个工具不接
+      try {
+        const cfg = JSON.parse(readFileSync(homedir() + '/.dsh/tools/douyin-creator/browse-config.json', 'utf8'))
+        if (cfg.commentPolicy === 'off') return '主人把评论关掉了，我不能发评论——你想评论的话，得让主人去设置页把「评论开关」打开。'
+      } catch { /* 配置缺失按默认 allow 处理 */ }
       const id = await resolveVideoId(input)
       if (!id) return '没能从输入里解析出视频 id——把完整链接或数字作品号给我。'
       const res = await runPublishComment(id, text, replyOf, confirm)
@@ -913,7 +919,7 @@ export async function apply(ctx /* , config */) {
 
   // DSH 原生设置页 API：读写刷抖音参数（只碰我们自己的配置，不碰 fish 数据）
   const CONFIG_FILE = homedir() + '/.dsh/tools/douyin-creator/browse-config.json'
-  const DEFAULTS = { topN: 4, deepRead: 6, seenDays: 7, avoid: ['恐怖', '血腥', '鬼畜', '政治'], sources: ['feed', 'share', 'search'], maxFeedScrolls: 3, maxShareChats: 3 }
+  const DEFAULTS = { topN: 4, deepRead: 6, seenDays: 7, avoid: ['恐怖', '血腥', '鬼畜', '政治'], sources: ['feed', 'share', 'search'], maxFeedScrolls: 3, maxShareChats: 3, commentPolicy: 'allow' }
   const readBrowseConfig = () => {
     try { return { ...DEFAULTS, ...JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) } } catch { return { ...DEFAULTS } }
   }
@@ -941,6 +947,7 @@ export async function apply(ctx /* , config */) {
               maxShareChats: num('maxShareChats', 3, 0, 10),
               avoid: Array.isArray(p.avoid) ? p.avoid.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 40)).slice(0, 20) : DEFAULTS.avoid,
               sources: ['feed', 'share', 'search'],
+              commentPolicy: p.commentPolicy === 'off' ? 'off' : 'allow',
             }
             const file = CONFIG_FILE
             const mkdir = (await import('node:fs/promises')).mkdir
