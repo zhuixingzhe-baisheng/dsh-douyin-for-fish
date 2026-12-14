@@ -191,38 +191,53 @@ window.__ModuleLoader__.load({
     function injectFishSubtab(ctx) {
       let observer = null
       let hooked = null
-      let active = false
-      const TAB_LABEL = '刷抖音'
+      let panel = null
+
+      // 抖音设置并进 fish 的「上网」页：不再有独立顶层标签。
+      // 「上网」按钮带 .on 时说明这一页正在显示，此时才把我们的面板露出来。
+      function findBiliBtn() {
+        const root = document.querySelector('.dfish')
+        if (!root) return null
+        const tabBar = root.querySelector('[role=group].tabs') || root.querySelector('.tabs')
+        if (!tabBar) return null
+        return [...tabBar.querySelectorAll('button.tab')].find(b => (b.textContent || '').trim() === '上网') || null
+      }
+      function syncPanel() {
+        if (!panel) return
+        const btn = findBiliBtn()
+        const on = Boolean(btn && /(^|\s)on(\s|$)/.test(btn.className || ''))
+        panel.style.display = on ? '' : 'none'
+      }
 
       function tryHook() {
         // fish 设置节的根容器：.dfish（fish client.js 的 className: 'dfish'）
         const root = document.querySelector('.dfish')
-        if (!root || root === hooked) return false
+        if (!root) return false
+        if (hooked === root) {
+          if (panel && panel.isConnected) return false
+          panel = null
+          hooked = null
+        }
         const tabBar = root.querySelector('[role=group].tabs') || root.querySelector('.tabs')
         if (!tabBar) return false
+        if (!findBiliBtn()) return false
         hooked = root
 
         // 内容区：tabBar 的父节点（fish 的 return 结构里 tabBar 和内容同层）
         const host = tabBar.parentElement
         if (!host) return false
 
-        // 插标签按钮（样式照抄 fish 的 .tab）
-        const btn = document.createElement('button')
-        btn.type = 'button'
-        btn.className = 'tab'
-        btn.textContent = TAB_LABEL
-        btn.setAttribute('data-douyin-tab', '1')
-        btn.style.cssText = 'background:transparent;border:.5px solid transparent;border-radius:7px;height:28px;padding:0 11px;font-size:12.5px;cursor:pointer;color:var(--dsw-alias-label-secondary,var(--dsw-alias-label-tertiary,#888))'
-        tabBar.appendChild(btn)
-
-        // 我们的内容容器（默认隐藏）
-        const panel = document.createElement('div')
+        // 我们的内容容器（插进「上网」页下方，默认隐藏）
+        panel = document.createElement('div')
         panel.setAttribute('data-douyin-panel', '1')
         panel.style.display = 'none'
         host.appendChild(panel)
 
         // 纯 DOM 渲染设置表单（不依赖 react-dom，零风险）
-        panel.innerHTML = '<div class="dfish-douyin" style="font-family:inherit;max-width:760px">' +
+        panel.innerHTML = '<div style="margin:24px 0 8px;border-top:2px solid var(--dsw-alias-border-l2,#e5e5e5);padding-top:16px">' +
+          '<h3 style="font-size:15px;margin:0 0 4px">刷抖音 · 抖音上网设置</h3>' +
+          '<p style="font-size:12px;color:#888;margin:0 0 14px;line-height:1.6">下面这块是抖音的上网设置，和上面的 B 站设置各自独立保存，互不影响。改动在下一趟刷抖音时生效。</p>' +
+          '<div class="dfish-douyin" style="font-family:inherit;max-width:760px">' +
           '<div style="display:flex;gap:6px;flex-wrap:wrap;border-bottom:.5px solid var(--dsw-alias-border-l2,#e5e5e5);padding-bottom:8px;margin-bottom:12px">' +
             '<button class="dy-tab" data-tab="browse" style="padding:6px 14px;border:.5px solid transparent;border-radius:7px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">浏览设置</button>' +
             '<button class="dy-tab" data-tab="bridge" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">私信桥参数</button>' +
@@ -346,7 +361,7 @@ window.__ModuleLoader__.load({
           '<div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap"><button id="dy-ua-detect" class="ghost" style="padding:7px 14px;border:0;border-radius:6px;background:var(--dsw-alias-background-tertiary,#eef2f7);color:var(--dsw-alias-label-primary,#333);font-size:13px;cursor:pointer">从浏览器读取 UA</button><button id="dy-save-net" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存网络参数</button></div>' +
           '<p style="font-size:11px;color:#aaa;line-height:1.5">「刷新登录态」会复用已经登录的会话，通常一打开就秒存（不会真让你扫码）。要换账号或重新登录，点「重新扫码（换账号）」——它会先备份旧登录态，再开一个干净的 Edge 窗口让你用抖音 App 真扫码（最多 8 分钟）。cookie 含登录态，请妥善保管；本插件只存在本机，不会外传。</p>' +
            '</section>' +
-          '</div>'
+          '</div></div>'
 
         const $ = (id) => panel.querySelector('#' + id)
         // 三个子页面切换
@@ -629,34 +644,12 @@ window.__ModuleLoader__.load({
           }).catch(() => {})
         }
 
-        function activate(on) {
-          active = on
-          panel.style.display = on ? '' : 'none'
-          btn.style.background = on ? 'var(--dsw-alias-background-tertiary,#eee)' : 'transparent'
-          btn.style.color = on ? 'var(--dsw-alias-label-primary,#222)' : 'var(--dsw-alias-label-secondary,#888)'
-          btn.style.fontWeight = on ? '600' : '400'
-          // 隐藏 fish 原来的内容（tabBar 之后的兄弟节点里，除了我们的 panel）
-          for (const sib of host.children) {
-            if (sib === tabBar || sib === panel) continue
-            if (sib.tagName === 'STYLE' || sib.tagName === 'H2') continue
-            sib.style.display = on ? 'none' : ''
-          }
-        }
-
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation()
-          activate(!active)
-        })
-        // 监听 fish 自己的 tab 点击：点了别的就收起我们的面板
-        tabBar.addEventListener('click', (e) => {
-          if (e.target === btn) return
-          if (active) activate(false)
-        }, true)
+        syncPanel()
         return true
       }
 
-      observer = new MutationObserver(() => { tryHook() })
-      observer.observe(document.body, { childList: true, subtree: true })
+      observer = new MutationObserver(() => { tryHook(); syncPanel() })
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] })
       tryHook()
       return () => { observer?.disconnect(); observer = null }
     }
