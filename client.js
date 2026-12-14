@@ -318,7 +318,7 @@ window.__ModuleLoader__.load({
             '<div class="dy-fld"><span class="dy-lab">要 @ 的昵称</span><span class="dy-hint">要跟抖音上显示的一字不差（带空格也照填）。没填就 @ 不出来。</span><input type="text" id="dy-owner-nickname" placeholder="评论里 @ 的就是这个名字"></div>' +
             '<div class="dy-fld"><span class="dy-lab">评论开头 @ 你</span><span class="dy-hint">只加在她发的评论上，回复不加；没填昵称就不 @。</span><input type="checkbox" class="dy-sw" id="dy-owner-atcomment"></div>' +
             '</div></div>' +
-            '<div style="margin-top:4px"><button id="dy-save" style="padding:8px 18px">保存全部设置</button></div>'
+            '<div style="margin-top:4px"><button id="dy-save" style="padding:8px 18px">保存全部设置</button></div>' +
           '</section><section id="dy-sec-bridge" style="display:none">' +
           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">私信桥参数</h3>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">防抖窗口（毫秒）<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">同一会话短时间内来的多条消息合并成一条再投给她，省 token。默认 3000（3 秒）；调 0  相当于 关合并（需填 500 以上）。</span></label><input id="dy-debounce" type="number" min="500" max="120000" step="500" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
