@@ -83,7 +83,10 @@ function watchTool(name, description, params, argv, cmd) {
         for (const [k, flag] of Object.entries(argv || {})) {
           if (args?.[k] != null && String(args[k]) !== '') extra.push('--' + flag, String(args[k]))
         }
-        const res = await cliRun('node', [helperPath, cmd || name.split('douyinWatch')[1].toLowerCase(), ...extra], 180000)
+        // 工具名已从 douyinWatchOpen 改成 douyin_open，旧的 split('douyinWatch')[1]
+        // 拿到 undefined 再 .toLowerCase() 会崩；命令名优先用显式 cmd，否则去掉 douyin_ 前缀
+        const command = cmd || String(name).replace(/^douyin_/, '')
+        const res = await cliRun('node', [helperPath, command, ...extra], 180000)
         if (!res || res.error) return '抖音操作没成功（' + (res?.error?.message ?? '未知') + '）。'
         if (res.ok !== true) return '抖音操作没成功（' + String(res.error || '未知').slice(0, 160) + '）。'
         if (res.path) return '截图已保存到：' + res.path
