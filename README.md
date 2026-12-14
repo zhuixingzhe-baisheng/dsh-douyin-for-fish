@@ -106,6 +106,8 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 
 **看视频**：`feed-video.mjs` 从会话点开分享卡 → 抽 9 帧 → ffmpeg 拼 3×3 → base64 塞进 `/say` 的 `image` 字段。必须走「从会话点开卡片」这条路；直接开 `/video/{id}` 会撞登录墙或全黑。私信里的分享卡另有纯 HTTP 抽帧路径（`imapi-poll.mjs`：按作品号走 detail 接口拿直链，uifid 空值过 Argus 网关，ffmpeg 直读 URL 抽九宫格，视频零落盘、临时拼图读后即删）。
 
+**观看工具（0.16.1 起 `watch.mjs` 改纯 HTTP）**：`douyin_open/next/status/screenshot/search` 调用的 `watch.mjs` 已从「每次新开无头 Edge」改为纯 HTTP——`open/search` 走 `feed-http.mjs` 推荐流/搜索拿到作品号存 `watch-state.json` 维持列表位置，`screenshot` 按当前作品号走 detail 接口拿 `play_addr` 直链、ffmpeg 直读 URL 抽九宫格落盘一张 PNG、返回路径让鱼用她自带的 `read_image` 打开看画面（视频零落盘、不开浏览器、无状态调用次次有画面）。旧的浏览器版「open 后进程退出、下次 screenshot 新浏览器停在 about:blank」导致纯白截图的问题就此解决。
+
 ### 自主刷抖音（桥接版）
 
 让鱼**自己醒来就去刷**，不用改 dsh-fish 的源码（它的调度器是 B 站专用的，一升级就作废）。做法是把抖音候选写成 fish 原生的 browse 事件塞进事件流，复用她自带的「翻一翻 / 便条 / 配额 / 时段」机制：
