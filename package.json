@@ -4,6 +4,18 @@
   "description": "给大肥鱼（dsh-fish）的抖音窗口：解析分享链接、读视频信息与热门评论，返回符合素材契约的 JSON。零依赖，不碰 fish 的数据。",
   "type": "module",
   "main": "index.js",
+  "files": [
+    "index.js",
+    "client.js",
+    "package.json",
+    "README.md",
+    "AGENTS.md",
+    "LICENSE",
+    "cordis.patch.yml",
+    "lib/",
+    "docs/",
+    "test/"
+  ],
   "exports": {
     ".": "./index.js",
     "./package.json": "./package.json",

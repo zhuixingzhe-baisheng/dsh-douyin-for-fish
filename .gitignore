@@ -5,18 +5,38 @@
 node_modules/
 *.log
 
-# 凭证与本地状态（即使误放进目录也不入库）
+# ===== 凭证 / 隐私数据：绝不入库（运行时留在 ~/.dsh/tools/douyin-creator/）=====
 creator-state.json
-*state.json
+creator-state.json.bak-*
+publish-auth.json
+publish-ledger.json
+identity.json
 http-config.json
 qr-status.json
+*state.json
+*-seen.json
+dm-seen.json*
 imapi-seen.json
-dm-seen.json
 imapi-names.json
 dm-allowlist.json
 poll-config.json
 bridge-config.json
 browse-config.json
+browse-seen.json
+reply-ledger.json
+# 抓包模板（含会话 ID / sec_uid / 签名 / 私信正文）
+imfull-*.hex
+imfull-*.url
+imapi-capture.json
+init-msgs.json
+conversations.json
+conv-ids.json
+feed-*-capture.json
+search-http-capture.json
+diag-*.json
+debug-*.hex
+switch-*.hex
+replay-*.hex
 
 # 系统与编辑器
 .DS_Store

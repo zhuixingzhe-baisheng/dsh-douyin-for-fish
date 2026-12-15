@@ -192,7 +192,7 @@ node install.mjs
 
 1. **前置检查**：Node ≥ 18、git、npm、Edge、DSH profile 是否存在。
 2. **定位插件源码**：当前目录就是本仓库则直接用；否则自动 clone/pull 到 `~/.dsh/tools/dsh-douyin-for-fish-src`。
-3. **外部助手**：clone `douyin-creator-helper` 到 `~/.dsh/tools/douyin-creator` 并 `npm install`（已装过会跳过/沿用）。
+3. **外部助手**：把本仓库 `helper/` 子目录的脚本同步到 `~/.dsh/tools/douyin-creator` 并 `npm install`。**只覆盖脚本，凭证/配置/账本一律保留**（不再需要单独 clone 第二个仓库）。
 4. **打包插件**：`npm pack` 到临时目录后复制到稳定位置 `~/.dsh/tools/douyin-for-fish-<版本>.tgz`（打包前清空临时目录里的 `*.tgz`，**避免历史 tgz 被递归打进新包**）。
 5. **装进 profile**：检测到 `dsh` CLI 就用 `dsh plugin --profile <name> add <tgz>`；否则幂等直写 `<profile>/package.json` 的 `dependencies` + `dsh.profile.bundles`（改前自动备份 `.bak-<时间戳>`）再 `pnpm install`。
 
@@ -204,7 +204,7 @@ node install.mjs
 | `DSH_PROFILE` | `desktop` | 目标 profile 名 |
 | `DSH_PROFILE_DIR` | `<DSH_HOME>/profiles/<DSH_PROFILE>` | profile 目录，直接指定则忽略上面两项 |
 | `DY_PLUGIN_REPO` | 本仓库地址 | 插件仓库地址（fork 时改） |
-| `DY_HELPER_REPO` | 外部助手仓库地址 | 助手仓库地址 |
+| `DY_HELPER_SRC` | 本仓库 `helper/` | 助手脚本来源目录（迁移/离线时可指向别处） |
 
 **安装后仍需你本人（脚本不代劳）**：
 

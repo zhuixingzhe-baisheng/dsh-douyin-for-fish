@@ -1,0 +1,20 @@
+{
+  "name": "douyin-creator-helper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "douyin-for-fish 的外部助手：抖音 IM 纯 HTTP 读写、刷推荐流、扫码登录（oneshot 脚本）。",
+  "scripts": {
+    "setup:login": "node qr-login.mjs scan",
+    "setup:templates": "node setup-templates.mjs init",
+    "browse": "node browse.mjs",
+    "poll:dry": "node imapi-poll.mjs --dry-run"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "playwright-core": "^1.49.0"
+  },
+  "license": "MIT"
+}

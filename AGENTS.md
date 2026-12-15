@@ -3,9 +3,8 @@
 > 本节写给 AI 编码助手。若用户让你「安装这个插件/助手」，**严格按本节执行**，不要临时改命令或跳过验证。所有步骤幂等，可重复运行。
 
 ## 0. 先读这里
-- 目标：把 `dsh-douyin-for-fish`（DSH 插件本体）和 `douyin-creator-helper`（外部助手）都装进 `~/.dsh`。
-- 两个仓库各有一份**完全相同**的 `install.mjs`，**从任一仓库运行效果一致**。
-- 仓库：插件 `https://github.com/zhuixingzhe-baisheng/dsh-douyin-for-fish`；助手 `https://github.com/zhuixingzhe-baisheng/douyin-creator-helper`。
+- 目标：把 `dsh-douyin-for-fish`（DSH 插件本体）装进 `~/.dsh`，并把它仓库 `helper/` 子目录里的外部助手脚本同步到 `~/.dsh/tools/douyin-creator/`。
+- **单一仓库**：插件本体 + 助手脚本都已合并进 `https://github.com/zhuixingzhe-baisheng/dsh-douyin-for-fish`，不再有第二个仓库。凭证/状态文件仍留在 `~/.dsh/tools/douyin-creator/`，不入库。
 
 ## 1. 环境检查（不满足就停下告诉用户）
 - Node ≥ 18（推荐 22/24）、git、npm、pnpm 在 PATH。
@@ -20,9 +19,9 @@ cd dsh-douyin-for-fish
 node install.mjs --dry-run   # 必须先跑，读输出确认分支正确
 node install.mjs             # 正式安装
 ```
-脚本依次做：前置检查 → clone/定位插件源码 → clone 助手到 `~/.dsh/tools/douyin-creator` 并 `npm install` → `npm pack` 到 `~/.dsh/tools/douyin-for-fish-<版本>.tgz`（打包前清 `*.tgz` 防递归膨胀）→ 装进 profile（有 dsh CLI 用它，否则幂等直写 + 备份 + `pnpm install`）→ 打印剩余手动步骤。
-可覆盖变量：`DSH_HOME` / `DSH_PROFILE` / `DSH_PROFILE_DIR` / `DY_PLUGIN_REPO` / `DY_HELPER_REPO`。
-从助手仓库运行时，`--dry-run` 会出现「插件源码尚未 clone，版本暂用 0.0.0」——属**正常**，真装 clone 后读真实版本。
+脚本依次做：前置检查 → clone/定位插件源码 → **把本仓库 `helper/` 脚本同步到 `~/.dsh/tools/douyin-creator`**（只覆盖脚本，凭证/配置/账本保留）并 `npm install` → `npm pack` 到 `~/.dsh/tools/douyin-for-fish-<版本>.tgz`（打包前清 `*.tgz` 防递归膨胀）→ 装进 profile（有 dsh CLI 用它，否则幂等直写 + 备份 + `pnpm install`）→ 打印剩余手动步骤。
+可覆盖变量：`DSH_HOME` / `DSH_PROFILE` / `DSH_PROFILE_DIR` / `DY_PLUGIN_REPO` / `DY_HELPER_SRC`。
+`--dry-run` 下若插件源码尚未 clone，版本暂用 0.0.0 属**正常**，真装 clone 后读真实版本。
 
 ## 3. 必须由用户本人完成（AI 不要代劳，只打印命令）
 1. **扫码登录**：`cd ~/.dsh/tools/douyin-creator` 后 `node qr-login.mjs scan`（换号用 `scan-fresh`）。理由：HttpOnly cookie 纯 HTTP 拿不到，必须真人用抖音 APP 扫有头 Edge 窗口。

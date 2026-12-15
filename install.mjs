@@ -2,7 +2,9 @@
 /**
  * ============ 给 AI 助手的安装指南（AGENTS）============
  * 若AI被要求「安装 douyin-for-fish / 外部助手」，严格按本文件执行，
- * 不要临时改命令或跳过验证。两个仓库各有一份本文件，运行效果一致。
+ * 不要临时改命令或跳过验证。插件本体与外部助手脚本已合并进同一个仓库：
+ * 助手脚本在仓库的 helper/ 子目录，安装时同步到 ~/.dsh/tools/douyin-creator/，
+ * 凭证/状态文件仍留在运行时目录、永不入库。
  *
  * 【环境检查】不满足就停：Node>=18、git、npm、pnpm、Edge、DSH profile 存在。
  *   dsh CLI 常不在 PATH —— 本脚本会自动检测并回退直写 profile，别因找不到 dsh 就退出。
@@ -10,10 +12,10 @@
  * 【AI 可全权执行】
  *   node install.mjs --dry-run   # 必须先跑，读输出确认分支正确
  *   node install.mjs             # 正式安装（幂等，可重复）
- *   自动做：前置检查 → clone/定位插件源码 → clone 助手到 ~/.dsh/tools/douyin-creator
+ *   自动做：前置检查 → clone/定位插件源码 → 把本仓库 helper/ 脚本同步到 ~/.dsh/tools/douyin-creator
  *   + npm install → npm pack 到稳定 tgz（先清 *.tgz 防递归膨胀）→ 装进 profile。
- *   可覆盖变量：DSH_HOME / DSH_PROFILE / DSH_PROFILE_DIR / DY_PLUGIN_REPO / DY_HELPER_REPO。
- *   从助手仓库跑 --dry-run 时「插件源码尚未 clone，版本暂用 0.0.0」属正常。
+ *   可覆盖变量：DSH_HOME / DSH_PROFILE / DSH_PROFILE_DIR / DY_PLUGIN_REPO / DY_HELPER_SRC。
+ *   dry-run 时若插件源码尚未 clone，版本暂用 0.0.0 属正常。
  *
  * 【必须真人完成，AI 不要代劳，只打印命令】
  *   1. cd ~/.dsh/tools/douyin-creator && node qr-login.mjs scan  (换号 scan-fresh)
@@ -62,8 +64,10 @@ const PLUGIN_NAME = 'douyin-for-fish';
 
 const PLUGIN_REPO = process.env.DY_PLUGIN_REPO
   || 'https://github.com/zhuixingzhe-baisheng/dsh-douyin-for-fish.git';
-const HELPER_REPO = process.env.DY_HELPER_REPO
-  || 'https://github.com/zhuixingzhe-baisheng/douyin-creator-helper.git';
+// 助手脚本已并入本仓库 helper/ 子目录，不再单独 clone 第二个仓库。
+// DY_HELPER_SRC 仅用于从别的本地目录取脚本（迁移/离线场景），一般留空。
+const HELPER_SRC = process.env.DY_HELPER_SRC
+  || (existsSync(path.join(HERE, 'helper', 'imapi-poll.mjs')) ? path.join(HERE, 'helper') : null);
 
 const DRY = process.argv.includes('--dry-run');
 const HELP = process.argv.includes('--help') || process.argv.includes('-h');
@@ -128,7 +132,7 @@ AI 执行顺序:
   DSH_PROFILE     默认 desktop
   DSH_PROFILE_DIR 默认 <DSH_HOME>/profiles/<DSH_PROFILE>
   DY_PLUGIN_REPO  插件仓库地址
-  DY_HELPER_REPO  外部助手仓库地址
+  DY_HELPER_SRC   助手脚本来源目录（默认本仓库 helper/）
 
 硬约束: 别用 PS 改 UTF-8 中文文件; 别用 process.execPath 起子进程; 打包前清 *.tgz;
 git push 遇 SSL(20) 换 schannel/openssl 后端; 重启后 GUI 端口会变, fish 桥固定 9876。
@@ -189,19 +193,25 @@ if (!src) {
   good(`当前目录就是插件仓库: ${src}`);
 }
 
-/* [3] 外部助手 */
-step(3, '安装外部助手 douyin-creator-helper');
-if (!existsSync(HELPER_DIR)) {
-  mkdirSync(TOOLS_DIR, { recursive: true });
-  must(`git clone ${q(HELPER_REPO)} ${q(HELPER_DIR)}`);
-  good('已 clone 外部助手');
-} else if (existsSync(path.join(HELPER_DIR, '.git'))) {
-  const r = run(`git -C ${q(HELPER_DIR)} pull --ff-only`, { quiet: true });
-  if (r.code === 0) good('外部助手已更新'); else note('git pull 失败，沿用现有版本');
-} else if (existsSync(path.join(HELPER_DIR, 'imapi-poll.mjs'))) {
-  note(`目录已存在且不是 git 仓库，但看起来是已装好的外部助手，沿用: ${HELPER_DIR}`);
+/* [3] 外部助手（脚本来自本仓库 helper/，不再 clone 第二个仓库） */
+step(3, '安装外部助手脚本（来自本仓库 helper/）');
+if (!HELPER_SRC || !existsSync(path.join(HELPER_SRC, 'imapi-poll.mjs'))) {
+  die(`找不到助手脚本目录 helper/（可用 DY_HELPER_SRC 指定）: ${HELPER_SRC}`);
+}
+good(`助手脚本来源: ${HELPER_SRC}`);
+if (DRY) {
+  log(`    (dry-run) 同步 ${HELPER_SRC}/*.mjs|*.cjs|package.json -> ${HELPER_DIR}（只覆盖脚本，凭证/配置保留）`);
 } else {
-  die(`目录已存在、既不是 git 仓库也不像外部助手，请手动处理: ${HELPER_DIR}`);
+  mkdirSync(HELPER_DIR, { recursive: true });
+  // 只覆盖脚本文件；凭证/状态/配置（creator-state.json、*ledger*、*seen*、*.log 等）一律保留
+  let n = 0;
+  for (const f of readdirSync(HELPER_SRC)) {
+    if (/\.(mjs|cjs)$/.test(f) || f === 'package.json') {
+      copyFileSync(path.join(HELPER_SRC, f), path.join(HELPER_DIR, f));
+      n++;
+    }
+  }
+  good(`已同步 ${n} 个助手脚本（凭证/配置保留）`);
 }
 must(`npm install --prefix ${q(HELPER_DIR)} --no-audit --no-fund`);
 good('外部助手依赖安装完成');
