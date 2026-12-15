@@ -377,7 +377,7 @@ for (const [convId, msgs] of Object.entries(byConv)) {
   }
   const payload = {
     text: (last.kind === 'comment' ? '[分享评论] ' : last.kind === 'shared-work' ? '[分享作品] ' : '') + last.text + extraInfo
-      + (videoGrid ? '\n下面九格是从这个视频里抽出来的画面，看看就好，怎么看随你。' : ''),
+      + (videoGrid ? '\n附了几格画面给你自己看，不用一格格念，看完说你自己的反应就行，别做成看图说话。' : ''),
     ...(videoGrid ? { image: videoGrid } : {}),
     channel: channelOf(display), scene: 'private', room: 'channel',
     speaker: display, speakerId: last.f14, guest: true, owner: false, title: display,
