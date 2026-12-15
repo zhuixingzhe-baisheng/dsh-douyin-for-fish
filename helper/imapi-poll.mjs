@@ -244,7 +244,7 @@ function displayOf(x) {
 }
 function channelOf(target) { return 'douyin:dm:' + String(target).slice(0, 100) }
 
-// pickSpokenReply：与 dm.mjs 一致（只发她真正说出口的正文）
+// pickSpokenReply：只发她真正说出口的正文（不泄露思考过程）
 function pickSpokenReply(j) {
   const cap = Number(BCFG.replySpokenMaxChars) || 1000
   const clean = (s) => String(s ?? '').replace(/^\s*(m[0-9a-f]{3,8}\s+)?/i, '').replace(/^use:[^\s]+\s*/i, '').trim()

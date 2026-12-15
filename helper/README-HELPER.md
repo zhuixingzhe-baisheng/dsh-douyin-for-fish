@@ -15,11 +15,12 @@
 | `setup-templates.mjs` | 抓 protobuf 请求模板（纯 HTTP 读写依赖它） | 首次需要 |
 | `imapi-poll.mjs` | 纯 HTTP 读全部私信 → 交给 fish → 纯 HTTP 发回 | ❌ 免浏览器 |
 | `imapi-conversations.mjs` | 纯 HTTP 抓会话列表（设置页「私信许可」用） | ❌ 免浏览器 |
+| `chat-http.mjs` | 纯 HTTP 读/写单个会话（read/send，替代旧浏览器版 dm-read-conversation / dm.mjs） | ❌ 免浏览器 |
 | `browse.mjs` + `feed-http.mjs` | 纯 HTTP 刷推荐流/搜索/私信分享三来源（`--machine` 输出结构化 picks） | ❌ 免浏览器 |
 | `fish-browse-bridge.mjs` | 自主刷桥接：把 browse 候选写成 fish 原生 browse 事件，闸门读自己的 `gate-config.json`（不碰 fish 源码） | ❌ 免浏览器 |
 | `watch.mjs` | 推荐流/搜索/打开作品/状态 + 九宫格看画面（detail 拿直链 + ffmpeg 抽帧） | ❌ 免浏览器 |
 | `export-auth.mjs` + `sign-publish.mjs` + `publish-comment.mjs` | **纯 HTTP 发评论**：从已登录 storageState 导出凭据、本地现算 `x-tt-session-dtrait`/`bd-ticket-guard`/`a_bogus` 签名、POST 评论；默认 dry-run，`--yes` 才真发、同内容去重 | ❌ 免浏览器 |
-| `reply.mjs` `publish.mjs` `dm.mjs` 等 | 回复评论 / 投稿 / 发私信（写操作，走页面上下文最稳） | 无头/有头 Edge |
+| `reply.mjs` `publish.mjs` 等 | 回复评论 / 投稿（写操作，走页面上下文最稳；私信已改纯 HTTP `chat-http.mjs`） | 无头/有头 Edge |
 | 评论巡检（`douyin_creator_patrol` 工具） | 作品列表 + 一级评论采集，逻辑在插件 `lib/`，从不在助手目录 | ❌ 免浏览器 |
 | `pb-decode.mjs` `pb-editor.mjs` | 通用 protobuf 线格式解码/编辑（无外部依赖） | — |
 

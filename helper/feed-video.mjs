@@ -8,7 +8,7 @@
  *
  * 用法：node feed-video.mjs --modal <视频号> [--grid-only 1] [--frames 9] [--dry 1]
  *   --modal     视频作品号（纯 HTTP 按号拿直链）
- *   --grid-only 只抽帧拼图、输出 grid 路径，不 POST 给鱼（喂图由 dm.mjs 合并到一次 /say）
+ *   --grid-only 只抽帧拼图、输出 grid 路径，不 POST 给鱼（由调用方决定如何喂图）
  *   --name      兼容旧调用：仅作为喂图时的会话显示名（拿数据仍靠 --modal 的视频号）
  */
 import { join, dirname } from 'node:path'
@@ -125,7 +125,7 @@ if (!existsSync(grid) || !statSync(grid).size) {
 const gridBytes = statSync(grid).size
 bumpViewCount()
 
-// grid-only：只拼图，输出路径给 dm.mjs（喂图由 dm.mjs 合并到一次 /say）
+// grid-only：只拼图、输出路径，喂图由调用方决定
 if (gridOnly || dry) {
   emit({ ok: true, modalId, duration: Number((video.durationMs / 1000).toFixed(1)), grid, gridBytes, note: gridOnly ? 'grid only，未喂给鱼' : 'dry run，未喂给鱼' })
 }

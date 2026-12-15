@@ -164,7 +164,7 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 | `config-gate.mjs` | 统一配置闸门：读 `browse-config.json`，提供上网总开关 / 看画面配额 / 评论权限 / 候选过滤 / 请求节奏（本次新增） |
 | `comments-http.mjs` / `scan-replies.mjs` | 纯 HTTP 读评论/回复 + 扫她评论下的新回复（让「查回复间隔」生效，本次新增） |
 | `qr-login.mjs` | 有头 Edge 扫码抓 cookie+UA+referer（扫描时落盘 http-config.json + qr-status.json） |
-| `dm.mjs` | 早期浏览器版轮询（已被 imapi 版取代，保留备用） |
+| `chat-http.mjs` | 纯 HTTP 读/写单个会话（替代旧浏览器版 dm-read-conversation / dm.mjs） |
 | `feed-video.mjs` | 视频抽帧拼九宫格喂鱼（纯 HTTP：detail 拿直链 + ffmpeg 直读） |
 | `pb-decode.mjs` / `pb-editor.mjs` | protobuf 线格式解码 / 请求改写 |
 | `creator-state.json` | Playwright storageState（登录凭证，**绝不入库**） |

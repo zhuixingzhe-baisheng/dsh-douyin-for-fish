@@ -616,13 +616,13 @@ const douyinCreatorReply = {
 }
 
 
-/** 工具八：回复抖音私信（全脑统一：正文来自她，助手只负责发送） */
+/** 工具八：回复抖音私信（全脑统一：正文来自她，助手只负责发送；纯 HTTP 免浏览器） */
 const douyinSendDm = {
   name: 'douyin_send_dm',
   description:
     '什么时候想起它：你决定要回复某位抖音好友的私信，正文已经想好时（这是 fish 的发送工具，用于桥接投递的回话）。' +
     '参数 to 是会话显示名（来自桥投递给你的消息），text 是你要发的正文（≤1000 字，不含链接）。' +
-    '助手会在消息页定位会话、发送并核对回执；结果不明时保留记录不重发。',
+    '纯 HTTP 定位会话、发送并核对回执（零浏览器）；结果不明时不重发。',
   parameters: {
     type: 'object',
     properties: {
@@ -634,17 +634,17 @@ const douyinSendDm = {
   output: TEXT_OUTPUT,
   async execute(args) {
     try {
-      const helperPath = homedir() + '/.dsh/tools/douyin-creator/dm.mjs'
-      if (!existsSync(helperPath)) return '私信助手未安装（dm.mjs）。'
+      const helperPath = homedir() + '/.dsh/tools/douyin-creator/chat-http.mjs'
+      if (!existsSync(helperPath)) return '私信助手未安装（chat-http.mjs）。'
       const to = String(args?.to || '').trim()
       const text = String(args?.text || '').trim()
       if (!to || !text) return '参数不全：需要 to 与 text。'
       if (text.length > 1000) return '正文超过 1000 字，请缩短。'
       if (/https?:\/\//.test(text)) return '正文含链接，按安全规则不发送。'
-      const res = await cliRun('node', [helperPath, 'send', '--to', to, '--text', text], 240000)
+      const res = await cliRun('node', [helperPath, 'send', '--name', to, '--text', text], 120000)
       if (!res || res.error) return '私信助手没有响应（' + (res?.error?.message ?? '未知') + '）。'
-      if (res.ok === true) return '私信已发送并核对到回执（发给 ' + to + '）。'
-      return '私信发送未完成（' + String(res.error || res.state || '未知').slice(0, 160) + '）。结果不明时不重发。'
+      if (res.ok === true && res.sent === true) return '私信已发送并核对到回执（发给 ' + (res.to || to) + '）。'
+      return '私信发送未完成（' + String(res.error || res.status || '未知').slice(0, 160) + '）。结果不明时不重发。'
     } catch (e) {
       return '私信出了岔子（' + (e?.message ?? e) + '）。稍后再试。'
     }
@@ -692,14 +692,14 @@ const douyinCreatorPublish = {
 }
 
 
-/** 工具十：读某个抖音会话的真实消息（方案 B：分享卡片含标题/链接/封面） */
+/** 工具十：读某个抖音会话的真实消息（纯 HTTP，免浏览器） */
 const douyinChatConversation = {
   name: 'douyin_chat_conversation',
   description:
     '什么时候想起它：想知道某个抖音好友/群最近跟你聊了什么、分享了什么视频时（比会话摘要更完整）。' +
-    '参数 name 是会话显示名（可用 douyin_chat_contacts 查）。会打开该会话逐条读真实消息：' +
-    '文字是原话；分享视频会点开取作者、公开文案、作品链接和封面图（封面只是已渲染画面，不代表完整观看或音轨）。' +
-    '一次只读一个会话（约 30–60 秒）；只对 GUI 许可名单里的会话生效。',
+    '参数 name 是会话显示名。纯 HTTP 读取该会话真实消息：' +
+    '文字是原话；分享视频带作者、公开文案、作品链接和封面图（封面只是已渲染画面，不代表完整观看或音轨）。' +
+    '一次只读一个会话（约几秒，零浏览器）；只对 GUI 许可名单里的会话生效。',
   parameters: {
     type: 'object',
     properties: { name: { type: 'string', description: '会话显示名' } },
@@ -710,10 +710,10 @@ const douyinChatConversation = {
     try {
       const name = String(args?.name || '').trim()
       if (!name) return '请给出会话显示名。'
-      const helperPath = homedir() + '/.dsh/tools/douyin-creator/dm-read-conversation.mjs'
+      const helperPath = homedir() + '/.dsh/tools/douyin-creator/chat-http.mjs'
       if (!existsSync(helperPath)) return '会话读取助手未安装。'
-      const res = await cliRun('node', [helperPath, '--name', name], 300000)
-      if (!res || res.error) return '读取会话没成功（' + (res?.error?.message ?? '未知') + '）。可能是名字不对或会话列表未加载。'
+      const res = await cliRun('node', [helperPath, 'read', '--name', name, '--limit', '20'], 120000)
+      if (!res || res.error) return '读取会话没成功（' + (res?.error?.message ?? '未知') + '）。可能是名字不对或登录态过期。'
       if (res.ok !== true) return '读取会话没成功（' + String(res.error || '未知').slice(0, 160) + '）。'
       const lines = (res.messages || []).slice(-20).map((m) => {
         if (m.kind === 'shared-work') {
@@ -1129,7 +1129,7 @@ export async function apply(ctx /* , config */) {
             writeFileSync(file, JSON.stringify({ names, savedAt: new Date().toISOString() }, null, 2))
             return json(200, { ok: true, names })
           }
-          // 私信桥参数：读/写 bridge-config.json（dm.mjs 每次运行现读）
+          // 私信桥参数：读/写 bridge-config.json（imapi-poll.mjs 每次运行现读）
           if (u.pathname === '/api/douyin-for-fish/bridge-config' && req.method === 'GET') {
             const DEFAULTS = { debounceMs: 3000, maxMessages: 12, maxTextChars: 6000, fishPort: 9876, readerTimeoutMs: 300000 }
             try { return json(200, { ok: true, config: { ...DEFAULTS, ...JSON.parse(readFileSync(homedir() + '/.dsh/tools/douyin-creator/bridge-config.json', 'utf8')) } }) }
