@@ -114,6 +114,16 @@ async function cmdInit() {
     owner, nickname, ownerSecUid,
     note: 'ownerSecUid 用于区分自己/对方发的消息；留空则不过滤方向',
   }, null, 2))
+  // 兜底：把 ownerSecUid 同步写进 imapi-names.json，identity.json 被误删时 imapi-poll 仍能读它判方向。
+  if (ownerSecUid) {
+    try {
+      const nf = join(ROOT, 'imapi-names.json')
+      let names = {}
+      try { names = JSON.parse(readFileSync(nf, 'utf8').replace(/^\uFEFF/, '')) } catch {}
+      names.__owner_sec_uid__ = ownerSecUid
+      writeFileSync(nf, JSON.stringify(names, null, 2))
+    } catch {}
+  }
   const initCount = readdirSync(ROOT).filter(f => f.startsWith('imfull-get_message_by_init-req-') && f.endsWith('.hex')).length
   console.log(`完成。get_message_by_init 模板数=${initCount}，ownerSecUid=${ownerSecUid ? '已获取' : '未获取（方向过滤需手动补）'}`)
 }

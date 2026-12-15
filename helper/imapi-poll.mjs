@@ -25,7 +25,20 @@ import { loadConfig, onlineGate } from './config-gate.mjs'
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
 const dec = new TextDecoder('utf-8')
-const OWNER_SEC = (() => { try { return String(JSON.parse(readFileSync(ROOT + '/identity.json', 'utf8')).ownerSecUid || '') } catch { return '' } })()
+// 方向判定兜底：identity.json 可能在某些清理/迁移中被误删。丢失时从外置的 imapi-names.json
+// 读 __owner_sec_uid__ 键（setup 时写入）；两者都没有才留空。
+// 否则 ownerSecUid 变空串→鱼自己发的消息全被当成「对方新消息」→发回鱼自己的会话（用户看不到发送）。
+const OWNER_SEC = (() => {
+  try {
+    const v = String(JSON.parse(readFileSync(ROOT + '/identity.json', 'utf8')).ownerSecUid || '').trim()
+    if (v) return v
+  } catch {}
+  try {
+    const v = String(JSON.parse(readFileSync(ROOT + '/imapi-names.json', 'utf8'))['__owner_sec_uid__'] || '').trim()
+    if (v) return v
+  } catch {}
+  return ''
+})()
 const SEEN_FILE = ROOT + '/imapi-seen.json'
 const BRIDGE_CONFIG = ROOT + '/bridge-config.json'
 const SEEN_NAME_FILE = ROOT + '/imapi-names.json'
