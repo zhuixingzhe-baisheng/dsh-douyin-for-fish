@@ -306,12 +306,12 @@ async function cmdPoll() {
       let videoGrided = false
       let gridInfo = null
       if (newVideo && videosFed < (Number(BCFG.maxVideosPerPoll) || 1)) {
-        // 用 --name 从会话点开卡片抽帧（独立 /video/ 页有登录墙会全黑，不可用）。
-        // --author 精确定位 reader 读到的那张分享卡；--grid-only 只拼图不 POST。
+        // feed-video 已改纯 HTTP：按作品号 --modal 拿直链抽帧（零浏览器）。
+        // --name 仅供喂图时标注会话名；--grid-only 只拼图不 POST，由本脚本合并到一次 /say。
         try {
           const g = await cliRun('node', [
             join(ROOT, 'feed-video.mjs'),
-            '--name', display, '--author', newVideo.author, '--grid-only', '1', '--frames', '9',
+            '--name', display, '--modal', newVideo.id, '--grid-only', '1', '--frames', '9',
           ], 180000)
           if (g && g.ok === true && g.grid && existsSync(g.grid)) {
             gridInfo = { grid: g.grid, modalId: g.modalId || newVideo.id, duration: g.duration }

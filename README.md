@@ -131,7 +131,7 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 
 两者都会自动落盘三项（cookie 含 HttpOnly，只能靠浏览器抓，纯 HTTP 拿不到）；也可手动粘贴 cookie / 填 UA / referer，或点「从浏览器读取 UA」自动抓。referer 统一固定为推荐流接口认的 `https://www.douyin.com/`。三项存在 `~/.dsh/tools/douyin-creator/http-config.json`，`feed-http.mjs` 优先读它，缺失项回退旧的 `creator-state.json`。抖音无头访问 www 页会被验证码中间页拦，所以扫码必须走有头窗口。
 
-**看视频**：`feed-video.mjs` 从会话点开分享卡 → 抽 9 帧 → ffmpeg 拼 3×3 → base64 塞进 `/say` 的 `image` 字段。必须走「从会话点开卡片」这条路；直接开 `/video/{id}` 会撞登录墙或全黑。私信里的分享卡另有纯 HTTP 抽帧路径（`imapi-poll.mjs`：按作品号走 detail 接口拿直链，uifid 空值过 Argus 网关，ffmpeg 直读 URL 抽九宫格，视频零落盘、临时拼图读后即删）。
+**看视频（0.16.1 起纯 HTTP）**：`feed-video.mjs` 已改为按作品号走 detail 接口（uifid 空值过 Argus 网关）拿 `play_addr` 直链、ffmpeg 直读 URL 抽九宫格 → base64 塞进 `/say` 的 `image` 字段；视频零落盘、临时拼图读后即删、零浏览器。私信分享卡（`imapi-poll.mjs`）和观看工具（`watch.mjs`）走同一条纯 HTTP 抽帧路径。旧的「从会话点开卡片抽帧」浏览器版已删除（撞登录墙/全黑/多浏览器竞争）。
 
 **观看工具（0.16.1 起 `watch.mjs` 改纯 HTTP）**：`douyin_open/next/status/screenshot/search` 调用的 `watch.mjs` 已从「每次新开无头 Edge」改为纯 HTTP——`open/search` 走 `feed-http.mjs` 推荐流/搜索拿到作品号存 `watch-state.json` 维持列表位置，`screenshot` 按当前作品号走 detail 接口拿 `play_addr` 直链、ffmpeg 直读 URL 抽九宫格落盘一张 PNG、返回路径让鱼用她自带的 `read_image` 打开看画面（视频零落盘、不开浏览器、无状态调用次次有画面）。旧的浏览器版「open 后进程退出、下次 screenshot 新浏览器停在 about:blank」导致纯白截图的问题就此解决。
 
@@ -165,7 +165,7 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 | `comments-http.mjs` / `scan-replies.mjs` | 纯 HTTP 读评论/回复 + 扫她评论下的新回复（让「查回复间隔」生效，本次新增） |
 | `qr-login.mjs` | 有头 Edge 扫码抓 cookie+UA+referer（扫描时落盘 http-config.json + qr-status.json） |
 | `dm.mjs` | 早期浏览器版轮询（已被 imapi 版取代，保留备用） |
-| `feed-video.mjs` | 视频抽帧拼九宫格喂鱼 |
+| `feed-video.mjs` | 视频抽帧拼九宫格喂鱼（纯 HTTP：detail 拿直链 + ffmpeg 直读） |
 | `pb-decode.mjs` / `pb-editor.mjs` | protobuf 线格式解码 / 请求改写 |
 | `creator-state.json` | Playwright storageState（登录凭证，**绝不入库**） |
 | `http-config.json` | 网络参数 cookie+UA+referer（设置页可改，**绝不入库**） |
