@@ -271,12 +271,6 @@ window.__ModuleLoader__.load({
 
         // 纯 DOM 渲染设置表单（不依赖 react-dom，零风险）
         panel.innerHTML = '<div class="dfish-douyin" style="font-family:inherit;max-width:760px">' +
-          '<div style="display:flex;gap:6px;flex-wrap:wrap;border-bottom:.5px solid var(--dsw-alias-border-l2,#e5e5e5);padding-bottom:8px;margin-bottom:12px">' +
-            '<button class="dy-tab" data-tab="browse" style="padding:6px 14px;border:.5px solid transparent;border-radius:7px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">浏览设置</button>' +
-            '<button class="dy-tab" data-tab="bridge" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">私信桥参数</button>' +
-            '<button class="dy-tab" data-tab="allow" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">私信许可</button>' +
-            '<button class="dy-tab" data-tab="net" style="padding:6px 14px;border:.5px solid var(--dsw-alias-border-l2,#d9dee5);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:13px;cursor:pointer">网络参数</button>' +
-          '</div>' +
           '<div id="dy-msg" style="font-size:13px;margin:8px 0"></div>' +
             '<section id="dy-sec-browse">' +
             '<div class="dy-card">' +
@@ -367,7 +361,7 @@ window.__ModuleLoader__.load({
             '<div class="dy-fld"><span class="dy-lab">评论开头 @ 你</span><span class="dy-hint">只加在她发的评论上，回复不加；没填昵称就不 @。</span><input type="checkbox" class="dy-sw" id="dy-owner-atcomment"></div>' +
             '</div></div>' +
             '<div style="margin-top:4px"><button id="dy-save" style="padding:8px 18px">立即保存（改动已自动保存，无需按）</button></div>' +
-          '</section><section id="dy-sec-bridge" style="display:none">' +
+          '</section><section id="dy-sec-bridge">' +
           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">私信桥参数</h3>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">防抖窗口（毫秒）<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">同一会话短时间内来的多条消息合并成一条再投给她，省 token。默认 3000（3 秒）；调 0  相当于 关合并（需填 500 以上）。</span></label><input id="dy-debounce" type="number" min="500" max="120000" step="500" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">每会话读几条<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">每次检查一个会话时，最多把最近几条消息摆给她看。默认 12；太多会让她一趟读很久。</span></label><input id="dy-maxmsg" type="number" min="1" max="50" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
@@ -375,12 +369,12 @@ window.__ModuleLoader__.load({
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">会话读取超时<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">打开一个会话、读消息的等待上限。默认 300000（5 分钟）；网络慢可调大，但一趟也就更久。</span></label><input id="dy-readtimeout" type="number" min="30000" max="900000" step="30000" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">fish 桥接端口<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">大肥鱼本机的 /say 投递口。默认 9876；一般不用改，改了要和 fish 的 bridge.port 一致。</span></label><input id="dy-port" type="number" min="1024" max="65535" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
           '<div style="margin-top:10px"><button id="dy-save-bridge" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存桥参数</button></div>' +
-          '</section><section id="dy-sec-allow" style="display:none">' +
+          '</section><section id="dy-sec-allow">' +
           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">私信许可（允许回复的人/群）</h3>' +
           '<p style="font-size:12px;color:#888">只勾选允许大肥鱼回复的会话；群聊仅在被 @ 时回。</p>' +
           '<div id="dy-convos" style="max-height:220px;overflow-y:auto;border:.5px solid #e5e5e5;border-radius:7px;padding:8px;font-size:13px">加载会话中…</div>' +
           '<div style="margin-top:10px"><button id="dy-save-allow" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存许可名单</button></div>' +
-          '</section><section id="dy-sec-net" style="display:none">' +
+          '</section><section id="dy-sec-net">' +
           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">网络参数（刷抖音用的身份）</h3>' +
           '<p style="font-size:12px;color:#888;line-height:1.6">纯 HTTP 刷抖音要带 cookie（登录态）、UA（浏览器身份）、referer（来源页）。抖音风控较严，三项都对才拿得到数据。扫码一次即可自动填好；也能手动改。</p>' +
           '<div style="display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px;border:.5px solid #e5e5e5;border-radius:7px;background:var(--dsw-alias-background-tertiary,#f7f9fc)">' +
@@ -403,22 +397,11 @@ window.__ModuleLoader__.load({
         panel.appendChild(styleEl)
 
         const $ = (id) => panel.querySelector('#' + id)
-        // 三个子页面切换
-        const tabs = [...panel.querySelectorAll('.dy-tab')]
-        function switchTab(name) {
-          for (const b of tabs) {
-            const on = b.dataset.tab === name
-            b.style.background = on ? 'var(--dsw-alias-state-business-primary,#2563eb)' : 'transparent'
-            b.style.color = on ? '#fff' : 'var(--dsw-alias-label-secondary,#555)'
-            b.style.borderColor = on ? 'transparent' : 'var(--dsw-alias-border-l2,#d9dee5)'
-          }
-          for (const sec of ['browse', 'bridge', 'allow', 'net']) {
-            const el = $('dy-sec-' + sec)
-            if (el) el.style.display = sec === name ? '' : 'none'
-          }
-          if (name === 'net') loadNetConfig()
-        }
-        tabs.forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)))
+        // 四个子页合并为单一长页：按指定顺序重排 DOM，全部显示，无需子标签切换。
+        const SECTION_ORDER = ['dy-sec-browse', 'dy-sec-net', 'dy-sec-allow', 'dy-sec-bridge']
+        const dyContainer = panel.querySelector('.dfish-douyin')
+        for (const sid of SECTION_ORDER) { const el = $(sid); if (el && dyContainer) dyContainer.appendChild(el) }
+        loadNetConfig() // 网络参数现在一直显示，进来就回填（函数声明已提升）
         // 数字步进器：stepUp/stepDown 自动遵守 min/max
         panel.addEventListener('click', (e) => {
           const t = e.target
