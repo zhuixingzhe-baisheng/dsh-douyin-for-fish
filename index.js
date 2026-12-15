@@ -738,8 +738,8 @@ const douyinChatConversation = {
 
 /** 观看工具工厂（替代引擎的浏览器控制能力，零依赖走外部助手） */
 const douyinWatchOpen = watchTool('douyin_open',
-  '什么时候想起它：想打开抖音网页版看看有什么、或需要先进入抖音页面时。打开推荐流（专用 Edge），需要登录或验证码时交给主人操作。返回当前页面信息。',
-  {}, {})
+  '什么时候想起它：想打开某条指定抖音视频看画面时，把作品号、www.douyin.com/video/... 链接或 v.douyin.com 短链放进 id 参数——会直接打开那一条并返回九宫格画面路径（用 read_image 看）。不给 id 则打开推荐流第一条。文字元数据不等于视频画面本身。',
+  { id: { type: 'string', description: '作品号 / 视频链接 / 短链；给了就打开指定那条并出画面' } }, { id: 'id' })
 const douyinWatchNext = watchTool('douyin_next',
   '什么时候想起它：看完当前视频想换下一条时。切换到下一条抖音视频并返回切换后的状态；不能保证换片成功，以返回的作品号是否变化为准。',
   {}, {})
