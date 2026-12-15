@@ -22,6 +22,7 @@ import { randomUUID } from 'node:crypto'
 import { decodeFields } from './pb-decode.mjs'
 import { patch, replaceEqual } from './pb-editor.mjs'
 import { loadConfig, onlineGate } from './config-gate.mjs'
+import { buildPublishHeaders } from './sign-publish.mjs'
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
 const dec = new TextDecoder('utf-8')
@@ -74,6 +75,26 @@ const BCFG = loadBridge()
 // ---- cookie + 抓包模板 ----
 const state = JSON.parse(readFileSync(ROOT + '/creator-state.json', 'utf8'))
 const cookie = state.cookies.filter(c => /douyin\.com/.test(c.domain)).map(c => `${c.name}=${c.value}`).join('; ')
+// 私信发送的风控头（x-tt-session-dtrait / bd-ticket-guard-client-data 等）会过期（约2天），
+// 旧抓包模板里的头一旦过期就被业务层拦（status_code 8610）。改为每次发送用 sign-publish
+// 实时计算——这套实现当初评论发布纯HTTP真发成功过，头只绑 path+时间戳、不绑 body，
+// path 换成 /v1/message/send 即可。body 仍用抓包模板（结构稳定）。
+const SEND_API = '/v1/message/send'
+let AUTH = null
+function freshSendHeaders() {
+  try {
+    if (!AUTH) AUTH = JSON.parse(readFileSync(ROOT + '/publish-auth.json', 'utf8'))
+    const h = buildPublishHeaders(SEND_API, AUTH).headers
+    h['cookie'] = cookie
+    h['accept'] = 'application/x-protobuf'
+    h['content-type'] = 'application/x-protobuf'
+    h['referer'] = 'https://www.douyin.com/'
+    return h
+  } catch (e) {
+    // 实时算头失败（缺 publish-auth.json 等）——退回模板头，不至于完全不能发
+    return null
+  }
+}
 function loadTemplate(prefix) {
   const files = readdirSync(ROOT)
   const hf = files.filter(f => f.startsWith(prefix) && f.endsWith('.hex')).sort()
@@ -349,7 +370,9 @@ function buildSendBody(convId, peerUid, text) {
 
 async function sendHttp(convId, peerUid, text) {
   const s = buildSendBody(convId, peerUid, text)
-  const r = await fetch(s.url, { method: 'POST', headers: s.headers, body: s.body, signal: AbortSignal.timeout(30000) })
+  // 用实时计算的签名头替换模板头（模板头会过期→8610）；算不出来才退回模板头。
+  const headers = freshSendHeaders() || s.headers
+  const r = await fetch(s.url, { method: 'POST', headers, body: s.body, signal: AbortSignal.timeout(30000) })
   const ab = Buffer.from(await r.arrayBuffer())
   return { status: r.status, ok: r.ok, len: ab.length, ...parseSendResult(ab) }
 }
