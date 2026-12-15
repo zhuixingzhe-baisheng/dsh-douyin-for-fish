@@ -97,14 +97,46 @@ function meta(text, ts) {
     text, refs: [], verdict: null, confidence: 0.5, flags: [] }
 }
 
+/**
+ * 让已经在便条里摆过的抖音作品退出积压队列。
+ *
+ * 为什么需要：fish 的 parseDigestLine（whatseen.js:467）只认 BV 号，抖音的数字作品号
+ * 全被滤掉 → digest: 里明明念过的作品，fish 从没算作"已摆过" → 最早那一批永远卡在
+ * pendingGlances 队首反复出现，新的刷不到。judged: 标记（whatseen.js:72）不挑 ID 格式，
+ * 用它补一笔"已摆过"，让队列按批次轮换。不碰 fish 源码。
+ */
+function retireSurfaced(events) {
+  const surfaced = new Set()
+  for (const e of events) {
+    if (e?.type !== 'meta' || typeof e.text !== 'string' || !e.text.startsWith('digest:')) continue
+    // digest:<日期> <id>... —— 跳过日期，只收纯数字作品号
+    for (const tok of e.text.slice(7).trim().split(/\s+/).slice(1)) {
+      if (/^\d{10,25}$/.test(tok)) surfaced.add(tok)
+    }
+  }
+  const judged = new Set()
+  for (const e of events) {
+    if (e?.type !== 'meta' || typeof e.text !== 'string' || !e.text.startsWith('judged:')) continue
+    judged.add(e.text.slice(7).trim().split(/\s+/)[0])
+  }
+  return [...surfaced].filter(id => !judged.has(id))
+}
+
 try {
   const dk = dateKey()
   const events = readEvents()
 
+  // 先把"摆过但 fish 没算已摆"的抖音号划掉（治本；闸门关着也照做，只是清理队列）
+  const retired = retireSurfaced(events)
+  if (!DRY && retired.length) {
+    const ts0 = new Date().toISOString()
+    for (const id of retired) appendLine(EVENTS, JSON.stringify(meta('judged:' + id, ts0)))
+  }
+
   // 总开关 + 上网时段：主人关掉「允许她上网」时，连一趟自动刷都不跑
   if (!FORCE) {
     const g = onlineGate(new Date(), loadConfig())
-    if (!g.allowed) emit({ ok: false, note: g.why })
+    if (!g.allowed) emit({ ok: false, note: g.why, retired: retired.length })
   }
 
   // ---- 自己的闸门配置（设置页可写；缺失即沿用旧默认：跟随 fish）----
@@ -116,7 +148,7 @@ try {
   if (!FORCE) {
     const respectFish = gate.respectFish !== false
     // 自己的总开关
-    if (gate.enabled === false) emit({ ok: false, note: '自动刷已关（闸门.enabled=false）' })
+    if (gate.enabled === false) emit({ ok: false, note: '自动刷已关（闸门.enabled=false）', retired: retired.length })
 
     // 读 fish 配置（仅 respectFish=true 时作为约束叠加）
     let config = null, bw = {}
@@ -124,8 +156,8 @@ try {
       try { config = JSON.parse(readFileSync(CONFIG, 'utf8')); bw = config?.browse || {} } catch { /* fish 配置坏则忽略 */ }
     }
     if (respectFish) {
-      if (config?.bili?.enabled === false) emit({ ok: false, note: 'fish 现在上不了网（bili.enabled=false）' })
-      if (bw.enabled === false) emit({ ok: false, note: 'fish 的自动刷没开（browse.enabled=false）' })
+      if (config?.bili?.enabled === false) emit({ ok: false, note: 'fish 现在上不了网（bili.enabled=false）', retired: retired.length })
+      if (bw.enabled === false) emit({ ok: false, note: 'fish 的自动刷没开（browse.enabled=false）', retired: retired.length })
     }
 
     // perDay：自己的次数；respectFish 时取两者更严（fish perDay>0 才参与）
@@ -134,12 +166,12 @@ try {
       const fishPerDay = Number(bw.perDay ?? 0)
       if (fishPerDay > 0) perDay = Math.min(perDay, fishPerDay)
     }
-    if (!(perDay > 0)) emit({ ok: false, note: '今天没给次数（闸门次数=0）' })
+    if (!(perDay > 0)) emit({ ok: false, note: '今天没给次数（闸门次数=0）', retired: retired.length })
 
     // window：自己的时段优先；没有才回退 fish
     let win = Array.isArray(gate.window) && gate.window.length ? gate.window
       : respectFish ? (Array.isArray(bw.window) ? bw.window : config?.window) : null
-    if (win && !inWindow({ window: win })) emit({ ok: false, note: '不在上网时段' })
+    if (win && !inWindow({ window: win })) emit({ ok: false, note: '不在上网时段', retired: retired.length })
 
     // browseCountToday：数 text 以 browse: 开头且含今日 dk 的事件（含抖音+B站，沿用 fish 口径）
     const count = events.filter(e => e?.type === 'meta' && typeof e.text === 'string' &&
@@ -155,7 +187,7 @@ try {
   let parsed = null
   try { parsed = JSON.parse(out) } catch { emit({ ok: false, note: 'browse.mjs 输出解析失败：' + out.slice(0, 200) }) }
   if (!parsed?.ok || !Array.isArray(parsed.picks) || !parsed.picks.length) {
-    emit({ ok: true, wrote: 0, note: parsed?.note || '这次没逛到可写的（' + String(parsed?.error || '').slice(0, 120) + '）' })
+    emit({ ok: true, wrote: 0, retired: retired.length, note: parsed?.note || '这次没逛到可写的（' + String(parsed?.error || '').slice(0, 120) + '）' })
   }
 
   // ---- 去重：已 browsed: 或已在 browse: 队列里的作品号不再写 ----
@@ -170,13 +202,13 @@ try {
     }
   }
   const fresh = parsed.picks.filter(p => p?.bvid && !known.has(String(p.bvid)))
-  if (!fresh.length) emit({ ok: true, wrote: 0, note: '这批都在队列里了，没重复写' })
+  if (!fresh.length) emit({ ok: true, wrote: 0, retired: retired.length, note: '这批都在队列里了，没重复写' })
 
   // ---- 写事件：每条 browsed:<id> + 一条 browse:<dk> [slim] ----
   const ts = new Date().toISOString()
   if (DRY) {
-    emit({ ok: true, dryRun: true, wouldWrite: fresh.length, dk,
-      sample: fresh.slice(0, 3).map(p => ({ bvid: p.bvid, title: p.title })) })
+    emit({ ok: true, dryRun: true, wouldWrite: fresh.length, dk, retired: retired.length,
+      retireIds: retired, sample: fresh.slice(0, 3).map(p => ({ bvid: p.bvid, title: p.title })) })
   }
   for (const p of fresh) appendLine(EVENTS, JSON.stringify(meta('browsed:' + String(p.bvid), ts)))
   const slim = fresh.slice(0, 20).map(p => ({
@@ -184,7 +216,7 @@ try {
     duration: Number(p.duration) || 0, view: Number(p.view) || 0, pic: String(p.pic || '').slice(0, 200),
   }))
   appendLine(EVENTS, JSON.stringify(meta('browse:' + dk + ' ' + JSON.stringify(slim), ts)))
-  emit({ ok: true, wrote: fresh.length, browsedEvents: fresh.length, dk,
+  emit({ ok: true, wrote: fresh.length, browsedEvents: fresh.length, dk, retired: retired.length,
     ids: fresh.slice(0, 5).map(p => p.bvid) })
 } catch (e) {
   emit({ ok: false, note: '桥接异常：' + String(e?.message ?? e).slice(0, 200) })
