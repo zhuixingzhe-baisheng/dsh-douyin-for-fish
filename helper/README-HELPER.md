@@ -1,11 +1,13 @@
-# douyin-creator-helper
+# douyin-for-fish 的助手脚本（helper/）
+
+本目录是 [`dsh-douyin-for-fish`](https://github.com/zhuixingzhe-baisheng/dsh-douyin-for-fish) 主仓库的 `helper/` 子目录，随主仓库一起安装/更新，不再单独维护助手仓库。
 
 [`douyin-for-fish`](https://github.com/zhuixingzhe-baisheng/dsh-douyin-for-fish) 的外部助手：**抖音 IM 纯 HTTP 读写 + 刷推荐流 + 扫码登录**，oneshot 脚本，跑完即退。
 
 > 本体插件（DSH 插件）只做参数转发，真正干活的是这里的一组 Node 脚本。
-> 本仓库**不含任何账号凭证、cookie、私信数据或抓包模板**——这些必须你在自己的账号下首次生成。
+> 本目录**不含任何账号凭证、cookie、私信数据或抓包模板**——这些必须你在自己的账号下首次生成。
 
-> **给 AI 助手**：完整安装指南（环境检查 / 自动安装 / 真人步骤 / 验证 / 硬约束 / 完成标准）见 [AGENTS.md](AGENTS.md)。
+> **给 AI 助手**：完整安装指南（环境检查 / 自动安装 / 真人步骤 / 验证 / 硬约束 / 完成标准）见主仓库的 [AGENTS.md](../AGENTS.md)。
 
 ## 它能做什么
 
@@ -26,34 +28,35 @@
 
 ## 快速安装
 
-### 一键安装（推荐，插件本体 + 本助手一起装）
+### 一键安装（推荐，插件本体 + 助手脚本一起装）
 
-本仓库的 `install.mjs` 会自动把 **插件本体 `douyin-for-fish` 和本助手都装好**（从任一仓库跑同一份脚本，效果一样）：
+只需 clone **一个仓库**——`install.mjs` 会自动把插件本体和 `helper/` 脚本都装好：
 
 ```powershell
-# 1. clone 到任意目录，进入后先看计划、不落盘：
-git clone https://github.com/zhuixingzhe-baisheng/douyin-creator-helper.git
-cd douyin-creator-helper
+# 1. clone 主仓库，进入后先看计划、不落盘：
+git clone https://github.com/zhuixingzhe-baisheng/dsh-douyin-for-fish.git
+cd dsh-douyin-for-fish
 node install.mjs --dry-run
 
 # 2. 确认无误后真正安装：
 node install.mjs
 ```
 
-脚本自动完成：前置检查（Node≥18/git/npm/pnpm/Edge/DSH profile）→ clone 插件本体并打包 → clone 本助手到固定路径 `~/.dsh/tools/douyin-creator/` 并 `npm install` → 装进 DSH profile（有 `dsh` CLI 用它，否则幂等直写 profile 并备份，再 `pnpm install`）。
+脚本自动完成：前置检查（Node≥18/git/npm/pnpm/Edge/DSH profile）→ clone/定位插件本体并打包 → 把本仓库 `helper/` 脚本同步到固定路径 `~/.dsh/tools/douyin-creator/`（只覆盖脚本，凭证/配置保留）→ 装进 DSH profile（有 `dsh` CLI 用它，否则幂等直写 profile 并备份，再 `pnpm install`）。
 
-可覆盖环境变量：`DSH_HOME`（默认 `~/.dsh`）、`DSH_PROFILE`（默认 `desktop`）、`DSH_PROFILE_DIR`、`DY_PLUGIN_REPO`、`DY_HELPER_REPO`。
+可覆盖环境变量：`DSH_HOME`（默认 `~/.dsh`）、`DSH_PROFILE`（默认 `desktop`）、`DSH_PROFILE_DIR`、`DY_PLUGIN_REPO`、`DY_HELPER_SRC`（助手脚本来源目录，默认本仓库 `helper/`）。
 
-**装完后仍需你本人完成**（脚本不代劳）：重启 DSH NEXT → 扫码登录 → 抓模板 → `POST /api/douyin-for-fish/equip` → 设置页勾选私信许可。命令见下方第 2/3 步，或见插件仓库 README 的「一键安装」段。
+**装完后仍需你本人完成**（脚本不代劳）：重启 DSH NEXT → 扫码登录 → 抓模板 → `POST /api/douyin-for-fish/equip` → 设置页勾选私信许可。命令见下方第 2/3 步，或见主仓库 README 的「一键安装」段。
 
-### 手动安装（只要本助手、不用一键脚本）
+### 手动安装（不用一键脚本）
 
-插件本体按固定路径 `~/.dsh/tools/douyin-creator/` 调用这些脚本，所以必须 clone 到这个位置：
+插件本体按固定路径 `~/.dsh/tools/douyin-creator/` 调用这些脚本，手动装时把主仓库 `helper/` 复制过去：
 
 ```powershell
 # Windows（PowerShell）
 $dir = Join-Path $env:USERPROFILE '.dsh\tools\douyin-creator'
-git clone https://github.com/zhuixingzhe-baisheng/douyin-creator-helper.git $dir
+git clone https://github.com/zhuixingzhe-baisheng/dsh-douyin-for-fish.git
+Copy-Item .\dsh-douyin-for-fish\helper\* $dir -Force
 cd $dir
 npm install          # 只有 playwright-core 一个依赖
 ```
