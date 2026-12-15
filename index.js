@@ -59,6 +59,30 @@ import { homedir } from 'node:os'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { spawn, execFile } from 'node:child_process'
 
+// ---- 总开关：主人关掉「允许她上网」后，抖音版块所有工具都不可用 ----
+// 读 ~/.dsh/tools/douyin-creator/browse-config.json 的 online.enabled（缺省视为开）
+function dyOnlineEnabled() {
+  try {
+    const cfg = JSON.parse(readFileSync(homedir() + '/.dsh/tools/douyin-creator/browse-config.json', 'utf8'))
+    return cfg?.online?.enabled !== false
+  } catch { return true } // 配置缺失/坏掉时按开，避免误锁死整块
+}
+const OFFLINE_MSG = '主人关掉了「允许她上网」——抖音版块现在整个停用了，什么时候想看再让她开。'
+const _guarded = new WeakMap()
+function guarded(tool) {
+  if (!tool || typeof tool.execute !== 'function') return tool
+  let g = _guarded.get(tool)
+  if (!g) {
+    const orig = tool.execute
+    g = { ...tool, async execute(args) {
+      if (!dyOnlineEnabled()) return OFFLINE_MSG
+      return orig(args)
+    } }
+    _guarded.set(tool, g)
+  }
+  return g
+}
+
 // DSH 0.2.2-rc.5 要求每个工具声明 output { schema, render }，缺了注册会被拒
 // （报 "must declare output { schema, render, presentationMeta? }"）。我们的 execute
 // 都返回一段给人/模型看的文本（string），所以 schema 必须声明 string——声明成
@@ -184,6 +208,37 @@ const douyinReadComments = {
   },
 }
 
+/** 工具：查她近 7 天评论下的新回复（让「查回复间隔」真正生效） */
+const douyinScanReplies = {
+  name: 'douyin_scan_replies',
+  description:
+    '什么时候想起它：想知道自己发的评论下面有没有人回她、回了什么的时候。' +
+    '按设置页「查回复间隔」节流；主人关了上网或「允许回复别人」就不查。' +
+    '只把新回复原话递回来，要不要回、怎么回由她自己定。',
+  parameters: { type: 'object', properties: {}, required: [] },
+  output: TEXT_OUTPUT,
+  async execute() {
+    try {
+      if (!dyOnlineEnabled()) return OFFLINE_MSG
+      let cfg = {}
+      try { cfg = JSON.parse(readFileSync(homedir() + '/.dsh/tools/douyin-creator/browse-config.json', 'utf8')) } catch {}
+      const cm = cfg.comment || {}
+      if (cm.replyToReplies === false) return '主人关掉了「允许回复别人」，她不查评论回复。'
+      const helper = homedir() + '/.dsh/tools/douyin-creator/scan-replies.mjs'
+      if (!existsSync(helper)) return '查回复助手未安装（scan-replies.mjs）。'
+      const res = await cliRun(nodeBin(), [helper], 120000)
+      if (!res || res.error) return '查回复没跑成（' + (res?.error?.message ?? '未知') + '）。'
+      const lines = (res.replies || []).map((r, i) =>
+        (i + 1) + '. 视频 ' + r.video + '：' + r.text + '（' + (r.nickname || '匿名') + '，' + r.digg + ' 赞）')
+      return lines.length
+        ? '她近 7 天的评论下有 ' + lines.length + ' 条新回复：\n' + lines.join('\n') + '\n要不要回、怎么回，她自己定。'
+        : '她近 7 天的评论下没有新回复。（' + String(res.note || '').slice(0, 80) + '）'
+    } catch (e) {
+      return '查回复出了岔子（' + (e?.message ?? e) + '）。'
+    }
+  },
+}
+
 /** 工具二·补：纯 HTTP 发评论（完整风控签名；默认 dry-run，显式 confirm 才真发） */
 // ---- 评论设置：本地日键 / 时段判断 / 当日统计（对齐 B 站 comment.js） ----
 const dyDayKey = (now = new Date()) => now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0')
@@ -275,13 +330,20 @@ const douyinPublishComment = {
       if (!enabled) return '主人没开评论权限——她现在不能在评论区说话。'
       const isReply = !!replyOf
       if (isReply && cm.replyToReplies === false) return '主人关掉了「允许回复别人」，她只能发一级评论，回不了别人的话。'
+      // 评论开头 @ 主人：设置页填了昵称且开了「评论开头 @ 你」时加（只加一级评论，回复不加）
+      let sendText = text
+      const ow = cfg.owner || {}
+      if (!isReply && ow.atInComment !== false && String(ow.nickname || '').trim()) {
+        const nick = String(ow.nickname).trim()
+        if (!sendText.startsWith('@' + nick)) sendText = '@' + nick + ' ' + sendText
+      }
       if (!dyInWindow(cm.window)) return '现在不在主人设定的评论时段内，她不发言。'
       const stats = readCommentStats()
       if (!isReply && stats.used >= Math.max(0, Number(cm.perDay ?? 3))) return '今天的评论配额用完了，明天再说。'
       if (isReply && stats.replyUsed >= Math.max(0, Number(cm.replyPerDay ?? 4))) return '今天的回复配额用完了，明天再说。'
       const id = await resolveVideoId(input)
       if (!id) return '没能从输入里解析出视频 id——把完整链接或数字作品号给我。'
-      const res = await runPublishComment(id, text, replyOf, confirm)
+      const res = await runPublishComment(id, sendText, replyOf, confirm)
       if (res?.error) return '发评论没跑起来（' + (res.error.message || '未知') + '）。'
       const kv = res?.kv || {}
       if (res?.already) return '这条评论已经发过了（去重台账命中），我不会重复发。'
@@ -712,9 +774,10 @@ export async function apply(ctx /* , config */) {
   const disposers = []
   const register = (tool) => {
     try {
-      const handle = ctx?.tools?.register?.(tool)
+      const gt = guarded(tool)
+      const handle = ctx?.tools?.register?.(gt)
       if (typeof handle === 'function') disposers.push(handle)
-      else disposers.push(() => ctx?.tools?.unregister?.(tool.name))
+      else disposers.push(() => ctx?.tools?.unregister?.(gt.name))
     } catch (e) {
       try { ctx?.log?.(`[douyin-for-fish] 工具 ${tool?.name} 注册失败：${e?.message ?? e}`) } catch { /* 没有日志口就算了 */ }
     }
@@ -722,6 +785,7 @@ export async function apply(ctx /* , config */) {
   register(douyinResolveShare)
   register(douyinReadComments)
   register(douyinPublishComment)
+  register(douyinScanReplies)
   register(douyinCreatorAuth)
   register(douyinCreatorWorks)
   register(douyinCreatorText)
@@ -745,7 +809,7 @@ export async function apply(ctx /* , config */) {
   // 在 agent/created 里把工具注册到 fish agent 的 agent.ctx（own 层），直接可见、
   // restrict 收不掉；guard 按 config.tools.allow 放行（16 个都在白名单里）。
   const ALL_TOOLS = [
-    douyinResolveShare, douyinReadComments, douyinPublishComment, douyinCreatorAuth, douyinCreatorWorks,
+    douyinResolveShare, douyinReadComments, douyinPublishComment, douyinScanReplies, douyinCreatorAuth, douyinCreatorWorks,
     douyinCreatorText, douyinCreatorPatrol, douyinCreatorReply, douyinCreatorPublish,
     douyinChatConversation, douyinWatchSearch, douyinBrowse, douyinWatchScreenshot,
     douyinWatchObserve, douyinWatchNext, douyinWatchOpen, douyinSendDm,
@@ -808,11 +872,12 @@ export async function apply(ctx /* , config */) {
 
       // 直接注册（不依赖 aCtx.effect 是否存在——之前用可选链，effect 缺失时回调根本不跑）
       const ds = []
-      for (const tool of ALL_TOOLS) {
-        try {
-          const h = aCtx.tools.register(tool)
+        for (const tool of ALL_TOOLS) {
+          try {
+          const gt = guarded(tool)
+          const h = aCtx.tools.register(gt)
           if (typeof h === 'function') ds.push(h)
-          else if (typeof aCtx.tools.unregister === 'function') ds.push(() => aCtx.tools.unregister(tool.name))
+          else if (typeof aCtx.tools.unregister === 'function') ds.push(() => aCtx.tools.unregister(gt.name))
         } catch (e) {
           diag(`注册 ${tool?.name} 失败：${e?.message ?? e}`)
         }

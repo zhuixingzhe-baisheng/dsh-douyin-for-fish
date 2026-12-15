@@ -14,8 +14,8 @@
 - DSH 设置 → 插件管理里 `douyin-for-fish` 为 enabled；
 - 或看宿主日志 `~/.dsh/logs/desktop-next.log`，没有 `douyin-for-fish ... failed to import`。
 
-### 第 2 步：确认 17 个工具挂进 fish 的工具面（重启后自动，只需一次）
-- 重启 DSH 约 30 秒后扫描自动完成，日志 `~/.dsh/tools/douyin-creator/own-layer.log` 出现 `已给 fish agent 注册 17/17 个工具`。
+### 第 2 步：确认 18 个工具挂进 fish 的工具面（重启后自动，只需一次）
+- 重启 DSH 约 30 秒后扫描自动完成，日志 `~/.dsh/tools/douyin-creator/own-layer.log` 出现 `已给 fish agent 注册 18/18 个工具`。
 - 没挂上就手动触发：`POST http://127.0.0.1:<DSH端口>/api/douyin-for-fish/equip`。
 - 验证：问大肥鱼「手上有哪些抖音工具」，她能报出「开页面、换下一条、截画面、读评论、翻自己作品」。
 
@@ -29,7 +29,7 @@
 - 后台定时器每 5 分钟跑一趟 `imapi-poll.mjs`：读新消息 → 投递 fish → 发回她说出口的那句。总开关在 `~/.dsh/tools/douyin-creator/poll-config.json` 的 `timerEnabled`。
 
 ### 验证清单
-- [ ] `own-layer.log` 有 `17/17 注册成功`
+- [ ] `own-layer.log` 有 `18/18 注册成功`
 - [ ] 网络参数页 cookie 长度 > 0
 - [ ] 私信许可里勾了至少一人
 - [ ] `cd ~/.dsh/tools/douyin-creator && node browse.mjs` 几秒内吐出带封面的素材
@@ -39,14 +39,14 @@
 
 ## 它做什么
 
-1. **17 个工具**供 fish 按需调用（读素材 / 创作者通道 / 私信 / 观看）。
+1. **18 个工具**供 fish 按需调用（读素材 / 创作者通道 / 私信 / 观看）。
 2. **后台私信自动回复**：插件内定时器每 5 分钟跑一次纯 HTTP 轮询（走抖音 IM 的 protobuf 接口，无需浏览器），读到对方新消息 → 通过 fish 的 `/say` 投递 → 取回她说出口的那句话 → 纯 HTTP 发回。**绕开 fish 工具面限制**（见下文）。
 3. **看图**：把视频抽 9 帧拼成九宫格，base64 喂给 fish 的 `/say`，她用 `read_image` 直接看画面。
 4. **DSH 原生设置页**：并入大肥鱼设置页的「上网」页：上网页内分 **B站 / 抖音** 两个子标签（B站是 fish 原本的，抖音是本插件），点「抖音」后再以四个子页面提供「浏览设置 / 私信桥参数 / 私信许可 / 网络参数」，许可名单可勾选、昵称旁显示 sec_uid 便于核对身份。「浏览设置」页的视觉与分组**照大肥鱼 B 站设置页复刻**（卡片 / 两列网格 / 蓝色胶囊开关 / 数字步进器 / 24 小时制时段 / 每项配说明），共十个模块：上网、按时间自动替她逛一圈（自动刷闸门）、翻视频、看视频画面、请求节奏、字幕、屏蔽、发评论、有人 @ 她、领养人验证。一个「保存全部设置」按钮同时写 `browse-config.json` 与 `gate-config.json`。其中「字幕」「有人 @ 她」两组抖音目前没有稳定接口，为**预留**（设置会存下，等能力补上再启用）；「弹幕」也暂无接口。
 5. **发评论（纯 HTTP）**：`douyin_publish_comment` 用完整的 `x-tt-session-dtrait` + `bd-ticket-guard` + `a_bogus` 动态签名（移植自 cv-cat/DouYin_Spider），从已登录的 `creator-state.json` 导出凭据本地现算，**不需要浏览器、零 Python 依赖**。默认演练、显式 `confirm:true` 才真发，同内容去重、一次一条。发评论的规矩照 B 站那套做成集中闸门（在 `douyin_publish_comment` 里检查）：没开权限 / 关了回复别人 / 不在评论时段 / 当天评论或回复配额用完，都会直接拒绝——工具只是薄壳。
 6. **后台自主刷抖音（桥接版）**：定时器跑 `browse.mjs --machine` 拿候选，写成 fish 原生 `browsed:` / `browse:` 事件塞进事件流，复用她自带的「翻一翻 / 便条」调度——**不碰 fish 源码、不改 B 站专用调度器**。闸门用自己的 `gate-config.json`，在设置页「浏览设置」页上半部「自动刷闸门」区可配。详见下文「自主刷抖音（桥接版）」。
 
-## 工具清单（17 个）
+## 工具清单（18 个）
 
 | 分类 | 工具名 | 用途 |
 | --- | --- | --- |
@@ -67,6 +67,18 @@
 | 观看 | `douyin_search` | 搜索 |
 | 观看 | `douyin_browse` | 仿 B 站「刷抖音」：推荐流优先 → 私信分享 → 搜索，topN 可配；纯 HTTP 读取，不开浏览器，一次几秒 |
 | 写操作 | `douyin_publish_comment` | 纯 HTTP 发评论/回复（完整风控签名）；**默认只演练不真发**，须显式 `confirm:true` 才发；同内容去重、一次只发一条；受设置页「发评论」六项规矩约束（权限/配额/时段） |
+| 读操作 | `douyin_scan_replies` | 扫她近 7 天评论下的新回复；按设置页「查回复间隔」节流，关了上网或「允许回复别人」就不查；只把新回复原话递回来，回不回由她定 |
+
+### 上网总开关与「只存不用」控件（本次修复）
+
+- **允许她上网（总开关）**：设置页「浏览设置」里的总开关，落在 `browse-config.json` 的 `online.enabled`。关掉后**抖音版块整体停用**——18 个工具全部返回离线提示、自动刷桥接不跑、后台私信投递跳过（基线标注除外）、看画面/刷列表/查评论/发评论一律不执行。配置缺失或坏掉时按「开」处理，避免误锁死。
+- 本次把此前「保存了却没脚本读」的控件逐项接上真实逻辑（统一由外部助手的 `config-gate.mjs` 读取 `browse-config.json`）：
+  - **看画面**：`video.enabled` 控制 `douyin_open/screenshot` 与私信分享卡抽帧；`video.perDay` 每天最多看几条（`view-log.json` 计数，7 天清理）；`video.frames` 决定九宫格抽几帧（4–30）。
+  - **翻视频**：`topN` 每趟几条；`deepRead` 每条读几条热评；`maxFeedScrolls` 推荐流多拉几屏；`maxShareChats` 私信分享最多补几个会话；`avoidUps`（作者黑名单）+ `minDuration`（最短时长秒）+ `avoid`（关键词）一起过滤候选。
+  - **请求节奏**：`pace.minIntervalMs` + `pace.jitterMs` 在连续抓取之间随机停顿，避免规律性请求。
+  - **发评论**：`comment.window` 时段 / `perDay` / `replyPerDay` 配额 / `replyToReplies` 许可全部在 `douyin_publish_comment` 里真校验。
+  - **查回复间隔**：`comment.scanEveryMin` 通过新增的 `douyin_scan_replies` 工具节流（被查过的 cid 记在 `scan-replies-state.json`，不重复递）。
+- 仍为**预留**（抖音无稳定公开接口，UI 已标「预留」，保存但不执行）：字幕 `sub`、弹幕 `danmaku`、有人 @ 她 `at.*`。
 
 ### 评论获取（0.16.1 增强，纯 HTTP）
 
@@ -98,9 +110,9 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 纯 HTTP/protobuf 发送 ──▶ 抖音 IM（回同一会话）
 ```
 
-**为什么要绕开工具面**：这 17 个工具注册在插件自己的作用域，fish 的会话 `view.visible` 看不到它们（她的工具面只认自己 registered 集合里的名字），主动调用会报「这台机器上没有」。因此后台回复链路用 `POST /say` 直接投递与取回，不依赖 fish 主动调工具。
+**为什么要绕开工具面**：这 18 个工具注册在插件自己的作用域，fish 的会话 `view.visible` 看不到它们（她的工具面只认自己 registered 集合里的名字），主动调用会报「这台机器上没有」。因此后台回复链路用 `POST /say` 直接投递与取回，不依赖 fish 主动调工具。
 
-### 把 17 个工具真正挂进她的工具面（0.14.0 起，已实测）
+### 把 18 个工具真正挂进她的工具面（0.14.0 起，已实测）
 
 后台链路不依赖她的工具面，但如果你想让她**自己主动**刷抖音、读评论、发私信，工具必须真的出现在她的 `visible` 里。做法是把工具注册到 fish agent 的 own 层（own 层工具直接进 visible，restrict 收不掉）：
 
@@ -109,7 +121,7 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 3. **定时器必须包在 `ctx.effect()` 里**——裸 `setTimeout`/`setInterval` 在 DSH 插件里不触发（日志只有「已排程」，永远等不到回调）。
 4. **首轮延迟要避开 60 秒启动窗口**，且子进程要用 `node.exe` 而不是 `process.execPath`（Electron 里那是 `DSH NEXT.exe`，会拉起第二个实例抢单实例锁，导致宿主启动超时）。
 
-实测：22 个 fish 会话全部挂上 17/17 个工具，扫描 1.9 秒完成，她的「工具面收窄」日志彻底停止。手动补挂端点：`POST /api/douyin-for-fish/equip`。
+实测：22 个 fish 会话全部挂上 18/18 个工具，扫描 1.9 秒完成，她的「工具面收窄」日志彻底停止。手动补挂端点：`POST /api/douyin-for-fish/equip`。
 
 **刷抖音（0.15.0 起纯 HTTP，不开浏览器）**：`browse.mjs` 调用 `feed-http.mjs`，走三个逆向接口——推荐流 `POST /aweme/v2/web/module/feed/`、私信分享（IM init protobuf 的 f18.2 分享卡）、搜索 `GET /aweme/v1/web/general/search/stream/`。都只需 cookie+UA+referer，`a_bogus` 签名非必需；一次返回文案/作者/点赞/评论/封面全字段，无需再逐条开视频页深读，一趟几秒。原 playwright 无头浏览器版已废弃。
 
@@ -149,6 +161,8 @@ POST 127.0.0.1:9876/say  ──▶ dsh-fish（guest:true / owner:false，带 cha
 | `imapi-conversations.mjs` | 纯 HTTP 抓会话列表（设置页许可勾选的数据源） |
 | `browse.mjs` + `feed-http.mjs` | 纯 HTTP 刷抖音（推荐流/私信分享/搜索三来源，不开浏览器） |
 | `fish-browse-bridge.mjs` | 自主刷桥接：把 browse 候选写成 fish 原生事件，复用她的便条调度；闸门读自己的 `gate-config.json`（不碰 fish 源码） |
+| `config-gate.mjs` | 统一配置闸门：读 `browse-config.json`，提供上网总开关 / 看画面配额 / 评论权限 / 候选过滤 / 请求节奏（本次新增） |
+| `comments-http.mjs` / `scan-replies.mjs` | 纯 HTTP 读评论/回复 + 扫她评论下的新回复（让「查回复间隔」生效，本次新增） |
 | `qr-login.mjs` | 有头 Edge 扫码抓 cookie+UA+referer（扫描时落盘 http-config.json + qr-status.json） |
 | `dm.mjs` | 早期浏览器版轮询（已被 imapi 版取代，保留备用） |
 | `feed-video.mjs` | 视频抽帧拼九宫格喂鱼 |
@@ -201,7 +215,7 @@ node qr-login.mjs scan
 # ② 抓 IM 模板（首次运行必需，会真发一条测试消息）
 node setup-templates.mjs init
 node setup-templates.mjs send
-# ③ 重启 DSH NEXT，再 POST /api/douyin-for-fish/equip 把 16 工具挂进 fish 工具面
+# ③ 重启 DSH NEXT，再 POST /api/douyin-for-fish/equip 把 18 工具挂进 fish 工具面
 # ④ 在大肥鱼设置页 → 上网 → 刷抖音 → 私信许可 勾选要回复的人
 ```
 
@@ -221,7 +235,7 @@ npm pack
 - **轮询参数**：`~/.dsh/tools/douyin-creator/poll-config.json`
   - `timerEnabled` 总开关；`intervalMs` 周期（默认 300000 = 5 分钟）；`startDelayMs` 首轮延迟（默认 90000，**别调小**：启动窗口内跑子进程会触发宿主 60 秒启动超时）；`timeoutMs` 单趟超时。
 - **桥参数**：设置页「私信桥参数」子页（`bridge-config.json`）：防抖窗口、每趟条数、最多条数、看图开关等。
-- **fish 白名单**：把工具名写进 `~/.dsh-fish/config.json` 的 `tools.allow`（17 个名字见上表）。
+- **fish 白名单**：把工具名写进 `~/.dsh-fish/config.json` 的 `tools.allow`（18 个名字见上表）。
 
 ⚠️ **关键坑**：插件内定时器必须用真正的 `node.exe` 起子进程，不能用 `process.execPath`——在 Electron 宿主里后者指向 `DSH NEXT.exe`，会启动一个新的 DSH 实例抢单实例锁，导致宿主启动失败。
 
