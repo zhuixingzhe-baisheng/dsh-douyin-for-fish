@@ -21,7 +21,7 @@ import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { decodeFields } from './pb-decode.mjs'
 import { patch, replaceEqual } from './pb-editor.mjs'
-import { loadConfig, onlineGate, videoGate, paceDelay } from './config-gate.mjs'
+import { loadConfig, onlineGate } from './config-gate.mjs'
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
 const dec = new TextDecoder('utf-8')
@@ -51,16 +51,6 @@ function saveNames(n) { writeFileSync(SEEN_NAME_FILE, JSON.stringify(n, null, 2)
 function loadBridge() {
   const defaults = { fishPort: 9876, sayTimeoutMs: 300000, maxReplyChars: 2000, replyOnlySpoken: true, replySpokenMaxChars: 1000, maxPerPoll: 3 }
   try { return { ...defaults, ...JSON.parse(readFileSync(BRIDGE_CONFIG, 'utf8')) } } catch { return defaults }
-}
-const VIEW_LOG = ROOT + '/view-log.json'
-function todayKey(d = new Date()) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()) }
-function readGridViewCount() { try { return Number(JSON.parse(readFileSync(VIEW_LOG, 'utf8'))[todayKey()] || 0) } catch { return 0 } }
-function bumpGridViewCount() {
-  let j = {}; try { j = JSON.parse(readFileSync(VIEW_LOG, 'utf8')) } catch {}
-  const dk = todayKey(); j[dk] = Number(j[dk] || 0) + 1
-  const cutoff = Date.now() - 7 * 86400000
-  for (const k of Object.keys(j)) { const t = Date.parse(k); if (Number.isFinite(t) && t < cutoff) delete j[k] }
-  try { writeFileSync(VIEW_LOG, JSON.stringify(j, null, 2)) } catch {}
 }
 const BCFG = loadBridge()
 {
@@ -366,12 +356,10 @@ for (const [convId, msgs] of Object.entries(byConv)) {
       const e = JSON.parse(last.extra)
       extraInfo = '（来自作品《' + (e.author || '未知') + '》' + (e.itemId ? '，作品号 ' + e.itemId : '') + '）'
       if (!dryRun && e.itemId) {
-        // 受「允许看画面 / 每天看几条」闸门约束。
-        const vg = videoGate(readGridViewCount(), loadConfig())
-        if (vg.allowed) {
-          const video = await getVideoDirectUrl(e.itemId)
-          if (video) { videoGrid = fetchVideoGridDataUrl(video); if (videoGrid) bumpGridViewCount() }
-        }
+        // 别人主动分享过来的作品：照常抽画面，不受「每天看几条」配额约束。
+        // 配额只管她自己主动刷（browse/open/watch）；总开关 onlineGate 已在主循环入口把关。
+        const video = await getVideoDirectUrl(e.itemId)
+        if (video) videoGrid = fetchVideoGridDataUrl(video)
       }
     } catch {}
   }
