@@ -366,7 +366,7 @@ window.__ModuleLoader__.load({
             '<div class="dy-fld"><span class="dy-lab">要 @ 的昵称</span><span class="dy-hint">要跟抖音上显示的一字不差（带空格也照填）。没填就 @ 不出来。</span><input type="text" id="dy-owner-nickname" placeholder="评论里 @ 的就是这个名字"></div>' +
             '<div class="dy-fld"><span class="dy-lab">评论开头 @ 你</span><span class="dy-hint">只加在她发的评论上，回复不加；没填昵称就不 @。</span><input type="checkbox" class="dy-sw" id="dy-owner-atcomment"></div>' +
             '</div></div>' +
-            '<div style="margin-top:4px"><button id="dy-save" style="padding:8px 18px">保存全部设置</button></div>' +
+            '<div style="margin-top:4px"><button id="dy-save" style="padding:8px 18px">立即保存（改动已自动保存，无需按）</button></div>' +
           '</section><section id="dy-sec-bridge" style="display:none">' +
           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">私信桥参数</h3>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">防抖窗口（毫秒）<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">同一会话短时间内来的多条消息合并成一条再投给她，省 token。默认 3000（3 秒）；调 0  相当于 关合并（需填 500 以上）。</span></label><input id="dy-debounce" type="number" min="500" max="120000" step="500" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
@@ -447,8 +447,16 @@ window.__ModuleLoader__.load({
         }
         const say = (msg, popup) => {
           const box = $('dy-msg')
+          const text = String(msg).replace(/</g, '&lt;')
+          // 保存类提示走轻量一行，改动即存时不会每次都弹大绿条
+          if (/已保存/.test(text)) {
+            box.innerHTML = '<div style="font-size:11px;color:#888;padding:3px 0">✓ ' + text.replace(/^✅\s*/, '') + '</div>'
+            clearTimeout(window.__dyMsgTimer)
+            window.__dyMsgTimer = setTimeout(() => { box.innerHTML = '' }, 2500)
+            return
+          }
           box.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:6px;background:#e8f7ee;color:#166534;border:1px solid #bbf7d0;font-size:13px;font-weight:500">' +
-            '<span style="font-size:16px">✅</span><span>' + String(msg).replace(/</g, '&lt;') + '</span></div>'
+            '<span style="font-size:16px">✅</span><span>' + text + '</span></div>'
           clearTimeout(window.__dyMsgTimer)
           window.__dyMsgTimer = setTimeout(() => { box.innerHTML = '' }, 6000)
         }
@@ -653,7 +661,7 @@ window.__ModuleLoader__.load({
           try {
             const r = await fetch('/api/douyin-for-fish/ua-detect', { method: 'POST' })
             const j = await r.json()
-            if (j.ok && j.userAgent) { $('dy-ua').value = j.userAgent; say('✅ 已读取浏览器 UA') }
+            if (j.ok && j.userAgent) { $('dy-ua').value = j.userAgent; say('✅ 已读取浏览器 UA'); if ($('dy-save-net')) $('dy-save-net').click() }
             else sayErr('读取失败：' + (j.error || ''))
           } catch (e) { sayErr('读取失败：' + e.message) }
           finally { $('dy-ua-detect').disabled = false }
@@ -682,6 +690,31 @@ window.__ModuleLoader__.load({
             setc('dy-auto-respect', g.respectFish !== false)
           }).catch(() => {})
         }
+
+        // ---- 改动即保存：字段一变动就自动落盘，不必再按保存按钮 ----
+        // 复用各区块原有保存按钮的逻辑（改动即触发 .click()），不重写保存函数，零回归风险。
+        let dyAutoTimer = null
+        const AUTO_SAVE = {
+          'dy-sec-browse': ['dy-save', 700],
+          'dy-sec-bridge': ['dy-save-bridge', 700],
+          'dy-sec-allow': ['dy-save-allow', 400],
+          'dy-sec-net': ['dy-save-net', 900],
+        }
+        function dyQueueSave(e) {
+          const t = e.target
+          if (!t || !['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName)) return
+          const sec = t.closest('section')
+          const conf = sec && AUTO_SAVE[sec.id]
+          if (!conf) return
+          clearTimeout(dyAutoTimer)
+          dyAutoTimer = setTimeout(() => {
+            dyAutoTimer = null
+            const btn = $(conf[0])
+            if (btn && !btn.disabled) btn.click()
+          }, conf[1])
+        }
+        panel.addEventListener('input', dyQueueSave)
+        panel.addEventListener('change', dyQueueSave)
 
         applyMode()
         return true
