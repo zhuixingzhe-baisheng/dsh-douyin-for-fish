@@ -360,7 +360,6 @@ window.__ModuleLoader__.load({
             '<div class="dy-fld"><span class="dy-lab">要 @ 的昵称</span><span class="dy-hint">要跟抖音上显示的一字不差（带空格也照填）。没填就 @ 不出来。</span><input type="text" id="dy-owner-nickname" placeholder="评论里 @ 的就是这个名字"></div>' +
             '<div class="dy-fld"><span class="dy-lab">评论开头 @ 你</span><span class="dy-hint">只加在她发的评论上，回复不加；没填昵称就不 @。</span><input type="checkbox" class="dy-sw" id="dy-owner-atcomment"></div>' +
             '</div></div>' +
-            '<div style="margin-top:4px"><button id="dy-save" style="padding:8px 18px">立即保存（改动已自动保存，无需按）</button></div>' +
           '</section><section id="dy-sec-bridge">' +
           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">私信桥参数</h3>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">防抖窗口（毫秒）<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">同一会话短时间内来的多条消息合并成一条再投给她，省 token。默认 3000（3 秒）；调 0  相当于 关合并（需填 500 以上）。</span></label><input id="dy-debounce" type="number" min="500" max="120000" step="500" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
@@ -368,12 +367,10 @@ window.__ModuleLoader__.load({
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">素材字数上限<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">投给她的一趟私信素材最多多少字，超出截断。默认 6000；和 B 站一趟素材的长度口径接近。</span></label><input id="dy-maxchars" type="number" min="500" max="30000" step="500" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">会话读取超时<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">打开一个会话、读消息的等待上限。默认 300000（5 分钟）；网络慢可调大，但一趟也就更久。</span></label><input id="dy-readtimeout" type="number" min="30000" max="900000" step="30000" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:170px;font-size:13px;font-weight:600">fish 桥接端口<span style="display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999);margin-top:2px;font-weight:400">大肥鱼本机的 /say 投递口。默认 9876；一般不用改，改了要和 fish 的 bridge.port 一致。</span></label><input id="dy-port" type="number" min="1024" max="65535" style="width:78px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px"></div>' +
-          '<div style="margin-top:10px"><button id="dy-save-bridge" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存桥参数</button></div>' +
           '</section><section id="dy-sec-allow">' +
           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">私信许可（允许回复的人/群）</h3>' +
           '<p style="font-size:12px;color:#888">只勾选允许大肥鱼回复的会话；群聊仅在被 @ 时回。</p>' +
           '<div id="dy-convos" style="max-height:220px;overflow-y:auto;border:.5px solid #e5e5e5;border-radius:7px;padding:8px;font-size:13px">加载会话中…</div>' +
-          '<div style="margin-top:10px"><button id="dy-save-allow" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存许可名单</button></div>' +
           '</section><section id="dy-sec-net">' +
           '<h3 style="font-size:15px;margin:18px 0 8px;border-bottom:1px solid #e5e5e5;padding-bottom:5px">网络参数（刷抖音用的身份）</h3>' +
           '<p style="font-size:12px;color:#888;line-height:1.6">纯 HTTP 刷抖音要带 cookie（登录态）、UA（浏览器身份）、referer（来源页）。抖音风控较严，三项都对才拿得到数据。扫码一次即可自动填好；也能手动改。</p>' +
@@ -385,7 +382,7 @@ window.__ModuleLoader__.load({
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:150px;font-size:13px;font-weight:600">Cookie<span style="display:block;font-size:11px;color:#999;margin-top:2px;font-weight:400">整串 cookie（name=value; ...）。扫码后自动填；手动粘贴也行。当前长度：<b id="dy-cookie-len">0</b></span></label><textarea id="dy-cookie" rows="3" style="flex:1;min-width:220px;padding:6px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace;font-size:11px;resize:vertical;background:var(--dsw-alias-background-primary,#fff);color:var(--dsw-alias-label-primary,#222)" placeholder="扫码自动填入，或粘贴从浏览器开发者工具复制的 cookie"></textarea></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:150px;font-size:13px;font-weight:600">User-Agent<span style="display:block;font-size:11px;color:#999;margin-top:2px;font-weight:400">浏览器身份串。可手动填，或点「从浏览器读取」自动抓。</span></label><input id="dy-ua" type="text" style="flex:1;min-width:220px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace;font-size:11px"></div>' +
           '<div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><label style="min-width:150px;font-size:13px;font-weight:600">Referer<span style="display:block;font-size:11px;color:#999;margin-top:2px;font-weight:400">来源页，默认 https://www.douyin.com/。一般不用改。</span></label><input id="dy-referer" type="text" style="flex:1;min-width:220px;padding:5px 8px;border:.5px solid #ccc;border-radius:5px;font-family:monospace;font-size:11px"></div>' +
-          '<div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap"><button id="dy-ua-detect" class="ghost" style="padding:7px 14px;border:0;border-radius:6px;background:var(--dsw-alias-background-tertiary,#eef2f7);color:var(--dsw-alias-label-primary,#333);font-size:13px;cursor:pointer">从浏览器读取 UA</button><button id="dy-save-net" style="padding:7px 16px;border:0;border-radius:6px;background:var(--dsw-alias-state-business-primary,#2563eb);color:#fff;font-size:13px;cursor:pointer">保存网络参数</button></div>' +
+          '<div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap"><button id="dy-ua-detect" class="ghost" style="padding:7px 14px;border:0;border-radius:6px;background:var(--dsw-alias-background-tertiary,#eef2f7);color:var(--dsw-alias-label-primary,#333);font-size:13px;cursor:pointer">从浏览器读取 UA</button></div>' +
           '<p style="font-size:11px;color:#aaa;line-height:1.5">「刷新登录态」会复用已经登录的会话，通常一打开就秒存（不会真让你扫码）。要换账号或重新登录，点「重新扫码（换账号）」——它会先备份旧登录态，再开一个干净的 Edge 窗口让你用抖音 App 真扫码（最多 8 分钟）。cookie 含登录态，请妥善保管；本插件只存在本机，不会外传。</p>' +
            '</section>' +
           '</div>'
@@ -494,7 +491,7 @@ window.__ModuleLoader__.load({
           $('dy-port').value = b.fishPort
         }).catch(() => {})
         // 保存配置（B 站式全模块，一次写两个文件）
-        $('dy-save').addEventListener('click', async () => {
+        async function saveBrowse() {
           const body = {
             topN: Number($('dy-topN').value) || 4, deepRead: Number($('dy-deepRead').value) || 0,
             seenDays: Number($('dy-seenDays').value) || 7, maxFeedScrolls: Number($('dy-scrolls').value) || 3,
@@ -530,7 +527,7 @@ window.__ModuleLoader__.load({
             if (j.ok && gj.ok) { say('✅ 刷抖音设置已保存，下一次刷就生效', true); loadGateConfig() }
             else sayErr('保存失败：' + (j.error || gj.error || ''))
           } catch (e) { sayErr('保存失败：' + e.message) }
-        })
+        }
         $('dy-go-browse').addEventListener('click', () => say('这项还没接上：目前积压查看由定时器在「她醒来」时自动处理，手动触发按钮等后续补。'))
         // 加载会话 + 许可
         let allowState = []
@@ -558,7 +555,7 @@ window.__ModuleLoader__.load({
           }
         }).catch(e => { $('dy-convos').textContent = '会话读取失败：' + e.message })
         // 保存桥参数
-        $('dy-save-bridge').addEventListener('click', async () => {
+        async function saveBridge() {
           const body = {
             debounceMs: Number($('dy-debounce').value) || 3000,
             maxMessages: Number($('dy-maxmsg').value) || 12,
@@ -571,15 +568,15 @@ window.__ModuleLoader__.load({
             const j = await r.json()
             j.ok ? say('✅ 私信桥参数已保存，下一次收发私信生效', true) : sayErr('保存失败：' + (j.error || ''))
           } catch (e) { sayErr('保存失败：' + e.message) }
-        })
+        }
         // 保存许可
-        $('dy-save-allow').addEventListener('click', async () => {
+        async function saveAllow() {
           try {
             const r = await fetch('/api/douyin-for-fish/allowlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ names: allowState }) })
             const j = await r.json()
             j.ok ? say('✅ 许可名单已保存（' + allowState.length + ' 个），立即生效', true) : sayErr('保存失败：' + (j.error || ''))
           } catch (e) { sayErr('保存失败：' + e.message) }
-        })
+        }
 
         // ---- 网络参数 ----
         let qrTimer = null
@@ -644,12 +641,12 @@ window.__ModuleLoader__.load({
           try {
             const r = await fetch('/api/douyin-for-fish/ua-detect', { method: 'POST' })
             const j = await r.json()
-            if (j.ok && j.userAgent) { $('dy-ua').value = j.userAgent; say('✅ 已读取浏览器 UA'); if ($('dy-save-net')) $('dy-save-net').click() }
+            if (j.ok && j.userAgent) { $('dy-ua').value = j.userAgent; say('✅ 已读取浏览器 UA'); saveNet() }
             else sayErr('读取失败：' + (j.error || ''))
           } catch (e) { sayErr('读取失败：' + e.message) }
           finally { $('dy-ua-detect').disabled = false }
         })
-        $('dy-save-net').addEventListener('click', async () => {
+        async function saveNet() {
           const body = {
             cookie: $('dy-cookie').value.trim(),
             userAgent: $('dy-ua').value.trim(),
@@ -661,7 +658,7 @@ window.__ModuleLoader__.load({
             if (j.ok) { say('✅ 网络参数已保存，下一次刷抖音生效', true); loadNetConfig() }
             else sayErr('保存失败：' + (j.error || ''))
           } catch (e) { sayErr('保存失败：' + e.message) }
-        })
+        }
 
         // ---- 自动刷闸门 ----
         function loadGateConfig() {
@@ -675,13 +672,13 @@ window.__ModuleLoader__.load({
         }
 
         // ---- 改动即保存：字段一变动就自动落盘，不必再按保存按钮 ----
-        // 复用各区块原有保存按钮的逻辑（改动即触发 .click()），不重写保存函数，零回归风险。
+        // 保存已并进各具名函数：字段一变动就自动调用对应函数落盘，界面不再需要保存按钮。
         let dyAutoTimer = null
         const AUTO_SAVE = {
-          'dy-sec-browse': ['dy-save', 700],
-          'dy-sec-bridge': ['dy-save-bridge', 700],
-          'dy-sec-allow': ['dy-save-allow', 400],
-          'dy-sec-net': ['dy-save-net', 900],
+          'dy-sec-browse': [saveBrowse, 700],
+          'dy-sec-bridge': [saveBridge, 700],
+          'dy-sec-allow': [saveAllow, 400],
+          'dy-sec-net': [saveNet, 900],
         }
         function dyQueueSave(e) {
           const t = e.target
@@ -692,8 +689,8 @@ window.__ModuleLoader__.load({
           clearTimeout(dyAutoTimer)
           dyAutoTimer = setTimeout(() => {
             dyAutoTimer = null
-            const btn = $(conf[0])
-            if (btn && !btn.disabled) btn.click()
+            const fn = conf[0]
+            if (typeof fn === 'function') fn()
           }, conf[1])
         }
         panel.addEventListener('input', dyQueueSave)
