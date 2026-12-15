@@ -396,6 +396,12 @@ window.__ModuleLoader__.load({
            '</section>' +
           '</div>'
 
+        // 注入样式：DOM 注入版此前从未注入 css，卡片/胶囊开关/两列网格全裸。
+        // css 与 DouyinSection 同处一个闭包作用域，这里可直接引用。
+        const styleEl = document.createElement('style')
+        styleEl.textContent = css
+        panel.appendChild(styleEl)
+
         const $ = (id) => panel.querySelector('#' + id)
         // 三个子页面切换
         const tabs = [...panel.querySelectorAll('.dy-tab')]
