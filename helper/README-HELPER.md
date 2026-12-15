@@ -22,8 +22,9 @@
 | `fish-browse-bridge.mjs` | 自主刷桥接：把 browse 候选写成 fish 原生 browse 事件，闸门读自己的 `gate-config.json`（不碰 fish 源码） | ❌ 免浏览器 |
 | `watch.mjs` | 推荐流/搜索/打开作品/状态 + 九宫格看画面（detail 拿直链 + ffmpeg 抽帧） | ❌ 免浏览器 |
 | `export-auth.mjs` + `sign-publish.mjs` + `publish-comment.mjs` | **纯 HTTP 发评论**：从已登录 storageState 导出凭据、本地现算 `x-tt-session-dtrait`/`bd-ticket-guard`/`a_bogus` 签名、POST 评论；默认 dry-run，`--yes` 才真发、同内容去重 | ❌ 免浏览器 |
-| `reply.mjs` `publish.mjs` 等 | 回复评论 / 投稿（写操作，走页面上下文最稳；私信已改纯 HTTP `chat-http.mjs`） | 无头/有头 Edge |
+| `publish.mjs` | 投稿（写操作，发布按钮由本人点，需页面上下文） | 有头 Edge |
 | 评论巡检（`douyin_creator_patrol` 工具） | 作品列表 + 一级评论采集，逻辑在插件 `lib/`，从不在助手目录 | ❌ 免浏览器 |
+| 回复评论（`douyin_creator_reply` 工具） | 复用 `publish-comment.mjs --reply`，按楼层 cid 精确定位、纯 HTTP 发送 | ❌ 免浏览器 |
 | `pb-decode.mjs` `pb-editor.mjs` | 通用 protobuf 线格式解码/编辑（无外部依赖） | — |
 
 ## 快速安装
@@ -142,7 +143,7 @@ node fish-browse-bridge.mjs             # 正常：过闸门才写
 ## 依赖
 
 - Node.js 18+（推荐 22/24）
-- Microsoft Edge（扫码登录 + 回复/投稿/私信等旧链路脚本；`channel: 'msedge'`；观看 `watch.mjs` 已改纯 HTTP，不再需要浏览器）
+- Microsoft Edge（仅扫码登录 / 抓签名模板 / 投稿这些必须人工的链路用；`channel: 'msedge'`；观看、发评论、回评论、私信均已改纯 HTTP，不再需要浏览器）
 - npm 依赖：`playwright-core ^1.49.0`
 - 九宫格看图（`watch.mjs` 观看 / `feed-video.mjs` / 私信分享卡 `imapi-poll.mjs`）需要 ffmpeg：设环境变量 `DSH_FISH_FFMPEG` 指向 ffmpeg.exe，或让 `ffmpeg` 在 PATH 里
 - `watch.mjs screenshot` 按当前作品号走 detail 接口拿直链、ffmpeg 直读 URL 抽九宫格，落盘一张 PNG 并返回路径；鱼用自带的 `read_image` 打开这个路径看画面（视频零落盘、不开浏览器）

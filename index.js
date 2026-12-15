@@ -295,34 +295,22 @@ function runPublishComment(video, text, replyId, confirm) {
   })
 }
 
-const douyinPublishComment = {
-  name: 'douyin_publish_comment',
-  description:
-    '什么时候想起它：想在某条抖音视频下面留一条评论、或回复某条评论的时候（例如跟作品互动、替主人传句话）。' +
-    '参数 video 是视频链接/数字 id，text 是评论正文，可选 replyOf 是评论 id（填了就是回复该评论）。' +
-    '先说清楚：能不能发评论、每天发几条、回几条、什么时段能发，都由主人在设置页定（跟 B 站评论设置一样）；主人没开权限或不在时段，我这条工具就不接。' +
-    '在允许范围内，发不发、发什么由我自己定；默认只做演练不真发，确认真要发出去，必须显式把 confirm 设为 true。' +
-    '同一条视频+同一段文字+同一回复对象只会发一次（去重台账），且一次只发一条、没有批量。' +
-    '返回一句说明：演练预览 / 发布成功（附评论 id）/ 已发过被拒。',
-  parameters: {
-    type: 'object',
-    properties: {
-      video: { type: 'string', description: '抖音视频链接、分享口令或数字 id' },
-      text: { type: 'string', description: '评论正文' },
-      replyOf: { type: 'string', description: '可选：要回复的评论 id（cid）' },
-      confirm: { type: 'boolean', description: '默认 false（只预览不发送）。确认真发时设为 true' },
-    },
-    required: ['video', 'text'],
-  },
-  output: TEXT_OUTPUT,
-  async execute(args) {
+/**
+ * 发布/回复评论的公共执行体（纯 HTTP，零浏览器）。
+ * 闸门（权限/时段/配额）+ 去重台账 + dtrait/bd-ticket/a_bogus 签名全在这里，
+ * douyin_publish_comment 与 douyin_creator_reply 共用。
+ * opts.confirm=true 表示已获显式确认（回复工具：她终审后调用，即视为确认）。
+ */
+async function doPublishComment(args, opts = {}) {
+  const forceConfirm = opts.confirm === true
+  const maxLen = Number(opts.maxLen) || 200
     try {
       const input = String(args?.video || '').trim()
       const text = String(args?.text || '').trim()
       const replyOf = String(args?.replyOf || '').trim()
-      const confirm = args?.confirm === true
+      const confirm = args?.confirm === true || forceConfirm
       if (!input || !text) return '发评论需要视频（链接或 id）和评论正文，两样都给我。'
-      if (text.length > 200) return '评论太长了（超过 200 字）， shortened 一下再发。'
+      if (text.length > maxLen) return '评论太长了（' + maxLen + ' 字）， shortened 一下再发。'
       // 闸门集中在这里（对齐 B 站 postComment：权限→回复许可→时段→当日配额）
       let cfg = {}
       try { cfg = JSON.parse(readFileSync(homedir() + '/.dsh/tools/douyin-creator/browse-config.json', 'utf8')) } catch { /* 缺省 */ }
@@ -369,6 +357,30 @@ const douyinPublishComment = {
     } catch (e) {
       return '发评论出了岔子（' + (e?.message ?? e) + '），稍后再试。'
     }
+}
+
+const douyinPublishComment = {
+  name: 'douyin_publish_comment',
+  description:
+    '什么时候想起它：想在某条抖音视频下面留一条评论、或回复某条评论的时候（例如跟作品互动、替主人传句话）。' +
+    '参数 video 是视频链接/数字 id，text 是评论正文，可选 replyOf 是评论 id（填了就是回复该评论）。' +
+    '先说清楚：能不能发评论、每天发几条、回几条、什么时段能发，都由主人在设置页定（跟 B 站评论设置一样）；主人没开权限或不在时段，我这条工具就不接。' +
+    '在允许范围内，发不发、发什么由我自己定；默认只做演练不真发，确认真要发出去，必须显式把 confirm 设为 true。' +
+    '同一条视频+同一段文字+同一回复对象只会发一次（去重台账），且一次只发一条、没有批量。' +
+    '返回一句说明：演练预览 / 发布成功（附评论 id）/ 已发过被拒。',
+  parameters: {
+    type: 'object',
+    properties: {
+      video: { type: 'string', description: '抖音视频链接、分享口令或数字 id' },
+      text: { type: 'string', description: '评论正文' },
+      replyOf: { type: 'string', description: '可选：要回复的评论 id（cid）' },
+      confirm: { type: 'boolean', description: '默认 false（只预览不发送）。确认真发时设为 true' },
+    },
+    required: ['video', 'text'],
+  },
+  output: TEXT_OUTPUT,
+  async execute(args) {
+    return doPublishComment(args)
   },
 }
 
@@ -581,7 +593,7 @@ const douyinCreatorReply = {
     '什么时候想起它：你决定要回复某条观众评论、并且已经把回复正文想好时。' +
     '这是公开发布操作：只在主人明确放行（工具白名单）后才可用；调用前必须先跑 douyin_creator_patrol 拿到楼层，' +
     '由你自己决定正文（最多 500 字、不含 @ 和链接）。参数 work 作品号、cid 楼层编号、name 观众昵称、text 回复正文。' +
-    '助手会重新核对楼层与回复框指向，发送后核对平台回执；结果不明时保留记录不重发。',
+    '纯 HTTP 按楼层编号精确定位并发送（零浏览器），核对平台回执；同一楼层+同一正文不会重复发。能不能回、每天回几条、什么时段都在主人设置里。',
   parameters: {
     type: 'object',
     properties: {
@@ -595,22 +607,13 @@ const douyinCreatorReply = {
   output: TEXT_OUTPUT,
   async execute(args) {
     try {
-      const helperPath = homedir() + '/.dsh/tools/douyin-creator/reply.mjs'
-      if (!existsSync(helperPath)) return '外部助手未安装（reply.mjs）。请主人先安装。'
       const work = String(args?.work || '').trim()
       const cid = String(args?.cid || '').trim()
-      const name = String(args?.name || '').trim()
       const text = String(args?.text || '').trim()
-      if (!work || !cid || !name || !text) return '参数不全：需要 work、cid、name、text。'
-      if (text.length > 500) return '回复正文超过 500 字，请缩短后再发。'
-      if (/[@#]http|:http|\/\//.test(text)) return '正文含链接或 @，按安全规则不允许发送。'
-      const res = await cliRun('node', [helperPath, '--work', work, '--cid', cid, '--name', name, '--text', text], 240000)
-      if (!res || res.error) return '回复助手没有响应（' + (res?.error?.message ?? '未知') + '）。稍后再试。'
-      if (res.ok === true) return '回复已发送并核对到平台回执（评论编号 ' + String(res.cid || '').slice(0, 40) + '）。'
-      return '回复没有完成（' + String(res.error || res.state || '未知').slice(0, 160) + '）。' +
-        (res.state === 'unknown' ? '结果不确定，已保留记录等待主人核对，不会自动重发。' : '')
+      if (!work || !cid || !text) return '回复需要作品号、楼层号和回复正文，三样都给我。'
+      return await doPublishComment({ video: work, text, replyOf: cid }, { confirm: true, maxLen: 500 })
     } catch (e) {
-      return '回复出了岔子（' + (e?.message ?? e) + '）。稍后再试。'
+      return '回复出了岔子（' + (e?.message ?? e) + '），稍后再试。'
     }
   },
 }

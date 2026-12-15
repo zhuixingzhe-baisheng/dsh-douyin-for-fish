@@ -56,7 +56,7 @@
 | 创作者通道 | `douyin_creator_works` | 自己的作品 / 收藏清单 |
 | 创作者通道 | `douyin_creator_text` | 某条作品的口播文稿 |
 | 创作者通道 | `douyin_creator_patrol` | 作品下的新评论（台账持久化） |
-| 创作者通道 | `douyin_creator_reply` | 回评论 |
+| 创作者通道 | `douyin_creator_reply` | 回评论（纯 HTTP，按楼层 cid 精确定位） |
 | 私信 | `douyin_send_dm` | 发私信 |
 | 私信 | `douyin_chat_conversation` | 会话列表 / 消息读取 |
 | 创作者通道 | `douyin_creator_publish` | 投稿（走创作者后台，人工确认发布） |
