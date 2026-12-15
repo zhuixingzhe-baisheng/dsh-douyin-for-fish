@@ -351,8 +351,41 @@ async function sendHttp(convId, peerUid, text) {
   const s = buildSendBody(convId, peerUid, text)
   const r = await fetch(s.url, { method: 'POST', headers: s.headers, body: s.body, signal: AbortSignal.timeout(30000) })
   const ab = Buffer.from(await r.arrayBuffer())
-  const txt = ab.toString('utf8')
-  return { status: r.status, ok: r.ok, len: ab.length, mid: txt.match(/\d{15,}/)?.[0] || '', bodyHasOk: txt.includes('OK') }
+  return { status: r.status, ok: r.ok, len: ab.length, ...parseSendResult(ab) }
+}
+
+// 解析发送响应的业务层结果。响应结构（protobuf）：
+//   f4="OK"          传输层：网关收到请求（旧判定只看这个 → 业务失败也误报"已回复"）
+//   f6.f100.f3       业务结果码：0=真正成功，非0=业务拒绝
+//   f6.f100.f6       业务详情 JSON，含 status_code（如 8610 风控拦截）/status_msg
+// 成功样本：f3=0 且无 status_code；失败样本：f3=3 且 status_code=8610。
+function parseSendResult(ab) {
+  const res = { mid: '', bodyHasOk: false, code: 0, msg: '', detail: '' }
+  try {
+    const fields = decodeFields(ab)
+    const f4 = get(fields, 4)
+    const transportOk = f4?.value != null && dec.decode(f4.value) === 'OK'
+    const f6 = get(fields, 6)
+    const f100 = get(f6?.children || [], 100)
+    const f3 = get(f100?.children || [], 3)
+    const f6b = get(f100?.children || [], 6)
+    const f4b = get(f100?.children || [], 4)
+    res.code = f3?.value != null ? Number(f3.value) : 0
+    if (f6b?.value != null) {
+      res.detail = dec.decode(f6b.value)
+      try {
+        const j = JSON.parse(res.detail)
+        if (j && typeof j.status_code === 'number' && j.status_code !== 0) {
+          res.code = j.status_code
+          res.msg = String(j.status_msg?.msg_content?.tips || j.tips || '')
+        }
+      } catch {}
+    }
+    if (f4b?.value != null) res.mid = dec.decode(f4b.value)
+    res.bodyHasOk = transportOk && res.code === 0
+  } catch {}
+  if (!res.mid) res.mid = ab.toString('utf8').match(/\d{15,}/)?.[0] || ''
+  return res
 }
 
 // 主循环：每个会话取最后一条对方新消息，投递一次
