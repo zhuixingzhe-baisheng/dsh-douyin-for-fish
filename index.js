@@ -42,6 +42,7 @@ import {
   fetchItemInfo,
   fetchComments,
   fetchReplies,
+  fetchRawComments,
   buildMaterial,
   fallbackText,
 } from './lib/douyin.mjs'
@@ -486,13 +487,13 @@ const douyinCreatorText = {
 }
 
 
-/** 工具六：评论巡检采集（外部助手 oneshot，不发布） */
+/** 工具六：评论巡检采集（纯 HTTP，不发布） */
 const douyinCreatorPatrol = {
   name: 'douyin_creator_patrol',
   description:
     '什么时候想起它：想看看自己抖音作品下有没有观众的新评论时（创作复盘、回复观众前先采集）。' +
     '参数 work_id 可指定某条作品（不填则自动取最近的作品）；max_works 限制这次检查几条（默认 2，最多 5）。' +
-    '返回《素材契约》JSON（quotes 为新楼层原话）。需要外部助手与创作者登录；未就绪时返回说明文本。',
+    '返回《素材契约》JSON（quotes 为新楼层原话）。用作品列表接口取作品、纯 HTTP 读评论，无需浏览器；未就绪时返回说明文本。',
   parameters: {
     type: 'object',
     properties: {
@@ -503,11 +504,10 @@ const douyinCreatorPatrol = {
   output: TEXT_OUTPUT,
   async execute(args) {
     try {
+      if (!dyOnlineEnabled()) return OFFLINE_MSG
       const cli = resolveCli()
       const home = process.env.DSH_HOME || homedir() + '/.dsh'
-      const helperPath = homedir() + '/.dsh/tools/douyin-creator/helper.mjs'
-      if (!existsSync(helperPath)) return '外部助手未安装（' + helperPath + '）。请主人先安装 douyin-creator 助手。'
-      // ① 授权与作品清单
+      // ① 授权与作品清单（官方 CLI，无浏览器）
       const status = await cliRun(cli, ['auth', 'status'])
       const scopeMsg = scopeCheck(status?.data, 'user.video.list.info')
       if (scopeMsg) return '抖音创作者授权不足：' + scopeMsg + '。请主人重新扫码授权。'
@@ -524,22 +524,38 @@ const douyinCreatorPatrol = {
         workIds = items.slice(0, maxWorks).map((x) => x.id)
       }
       if (!workIds.length) return '作品列表当前为空，没有可检查的评论。'
-      // ② 助手采集（oneshot）
-      const helperRes = await cliRun('node', [helperPath, 'patrol', '--works', workIds.join(',')], 240000)
-      const payload = helperRes && !helperRes.error ? helperRes : null
-      if (!payload || payload.ok !== true) {
-        const msg = payload?.error || '助手没有返回数据'
-        return '评论巡检没跑成（' + String(msg).slice(0, 120) + '）。若是登录问题，请主人在助手的可见窗口里重新登录创作者中心。'
+      // ② 纯 HTTP 采集：每条作品拿作者 sec_uid + 一级评论（零浏览器）
+      const collected = []
+      const errors = []
+      for (const work of workIds) {
+        try {
+          const [info, raw] = await Promise.all([
+            fetchItemInfo(work),
+            fetchRawComments(work, 20),
+          ])
+          const owner = String(info?.authorSec || '')
+          const floors = raw.map((c) => ({
+            id: c.id,
+            parent: c.parent,
+            root: c.root,
+            user: c.userSec || c.user,
+            name: c.name,
+            text: c.text,
+            count: c.count,
+          }))
+          collected.push({ work, owner, nickname: String(info?.author || ''), floors })
+        } catch (e) {
+          errors.push({ work, error: String(e?.message ?? e).slice(0, 120) })
+        }
       }
       // ③ 台账合并
       const ledger = loadLedger(home)
       const allNew = []
       let skippedEmoji = 0
-      const errors = payload.errors || []
       const checkedWorks = []
-      for (const w of payload.works || []) {
-        if (ledger.ownerUid && w.owner !== ledger.ownerUid) return '创作者账号与上次巡检不一致，请主人核对后再试。'
-        ledger.ownerUid = w.owner
+      for (const w of collected) {
+        if (ledger.ownerUid && w.owner && w.owner !== ledger.ownerUid) return '创作者账号与上次巡检不一致，请主人核对后再试。'
+        if (w.owner) ledger.ownerUid = w.owner
         ledger.nickname = w.nickname || ledger.nickname
         const r = mergeFloors(ledger, fingerprint.slice(0, 16), w.work, w.floors, w.owner)
         allNew.push(...r.newFloors)

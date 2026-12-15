@@ -78,7 +78,7 @@ function scoreOf(v, source) {
 
 if (!existsSync(STATE_FILE)) emit(JSON.stringify({
   dshFishMaterial: 1, source: 'douyin', key: 'douyin:browse:not-logged-in',
-  kind: 'fact', facts: [{ label: '状态', value: '尚未登录抖音网页，请先跑 node helper.mjs login' }],
+  kind: 'fact', facts: [{ label: '状态', value: '尚未登录抖音网页，请先跑 node qr-login.mjs scan' }],
 }))
 
 try {
